@@ -11,11 +11,17 @@ window.addEventListener("beforeinstallprompt", (e) => {
   deferred = e as BIPEvent;
 });
 
+// « Plus tard » : le rappel revient au bout de 3 jours
 function hidden(key: string) {
-  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+  try {
+    const v = localStorage.getItem(key);
+    if (!v) return false;
+    if (v === "1") { localStorage.setItem(key, String(Date.now())); return true; }
+    return Date.now() - Number(v) < 3 * 86400000;
+  } catch { return false; }
 }
 function hide(key: string) {
-  try { localStorage.setItem(key, "1"); } catch { /* rien */ }
+  try { localStorage.setItem(key, String(Date.now())); } catch { /* rien */ }
 }
 
 // Aide à l'installation sur l'écran d'accueil, puis à l'activation des notifications

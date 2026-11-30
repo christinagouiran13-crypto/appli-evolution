@@ -52,6 +52,7 @@ export default function ClientDetail() {
             {p.is_junior ? " · junior" : ""}
             {isPaused(p) ? ` · ⏸️ en pause jusqu'au ${fmtShort(p.pause_until)}` : ""}
           </div>
+          {p.role === "rider" && p.activated_at && <PushStatus id={p.id} />}
           {p.season_goal && <div className="small">Objectif de saison : <b>{p.season_goal}</b> ({p.season_goal_progress} %)</div>}
         </div>
         {p.status === "active" && <FinishButton p={p} onDone={load} />}
@@ -648,4 +649,16 @@ function PauseCard({ p, onSaved }: { p: Profile; onSaved: () => void }) {
       {msg && <div className="error">{msg}</div>}
     </section>
   );
+}
+
+// Notifications : est-ce que cette cliente les reçoit sur au moins un téléphone ?
+function PushStatus({ id }: { id: string }) {
+  const [d, setD] = useState<{ devices: number; last_seen: string } | null | undefined>(undefined);
+  useEffect(() => {
+    supabase.rpc("push_devices").then(({ data }) => setD(((data ?? []) as { user_id: string; devices: number; last_seen: string }[]).find((x) => x.user_id === id) ?? null));
+  }, [id]);
+  if (d === undefined) return null;
+  return d
+    ? <div className="tiny" style={{ color: "var(--vert)" }}>🔔 Notifications actives{d.devices > 1 ? ` sur ${d.devices} appareils` : ""} · appli ouverte {relativeDay(d.last_seen)}</div>
+    : <div className="tiny" style={{ color: "var(--rose-texte)" }}>🔕 Ne reçoit pas les notifications : demande-lui d'aller dans son Profil, puis « Activer sur ce téléphone ».</div>;
 }
