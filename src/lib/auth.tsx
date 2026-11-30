@@ -1,3 +1,4 @@
+import { syncPush } from "./push";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
@@ -34,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(p as Profile | null);
     setSettings(st as Settings | null);
     refreshAppBadge();
+    if (p) syncPush((p as Profile).id);
   }, []);
 
   useEffect(() => {

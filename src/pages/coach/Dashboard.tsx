@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { fmtShort, programProgress, relativeDay, todayISO } from "../../lib/dates";
@@ -31,6 +31,10 @@ export default function Dashboard() {
   const nav = useNavigate();
   const { rows, alerts, loading, reload, kpis, weekend } = useCoachData();
   const [filter, setFilter] = useState<Filter>("all");
+  const [devices, setDevices] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    supabase.rpc("push_devices").then(({ data }) => setDevices(new Set(((data ?? []) as { user_id: string }[]).map((d) => d.user_id))));
+  }, []);
 
   async function dismiss(a: Alert) {
     await supabase.from("alert_dismissals").insert({ rider_id: a.rider_id, kind: a.kind, ref_key: a.ref_key });
@@ -109,7 +113,7 @@ export default function Dashboard() {
             <table className="list">
               <thead><tr><th>Cliente</th><th>Programme</th><th>Avancée</th><th>Dernier check-in</th><th>Confiance</th><th>Prochain concours</th></tr></thead>
               <tbody>
-                {shown.map((r) => <Row key={r.id} r={r} onOpen={() => nav(`/coach/cliente/${r.id}`)} settings={settings} />)}
+                {shown.map((r) => <Row noPush={!!devices && r.status === "active" && !!r.activated_at && !devices.has(r.id)} key={r.id} r={r} onOpen={() => nav(`/coach/cliente/${r.id}`)} settings={settings} />)}
                 {shown.length === 0 && <tr><td colSpan={6} className="muted">Aucune cliente dans ce filtre.</td></tr>}
               </tbody>
             </table>
@@ -124,7 +128,7 @@ function Kpi({ label, value, note }: { label: string; value: number | string; no
   return <div className="kpi"><div className="small muted" style={{ fontWeight: 500 }}>{label}</div><div className="v">{value}</div><div className="small muted">{note}</div></div>;
 }
 
-function Row({ r, onOpen, settings }: { r: ClientRow; onOpen: () => void; settings: ReturnType<typeof useMe>["settings"] }) {
+function Row({ r, onOpen, settings, noPush }: { r: ClientRow; onOpen: () => void; settings: ReturnType<typeof useMe>["settings"]; noPush?: boolean }) {
   const prog = programProgress(r, settings);
   const t = r.trend;
   return (
@@ -134,6 +138,7 @@ function Row({ r, onOpen, settings }: { r: ClientRow; onOpen: () => void; settin
           <div><Link to={`/coach/cliente/${r.id}`} className="bold" style={{ color: "inherit", textDecoration: "none" }} onClick={(e) => e.stopPropagation()}>{r.first_name} {r.last_name}</Link>
             {r.alerts.length > 0 && <div className="tiny" style={{ color: "var(--rose-texte)" }}>{r.alerts.map((a) => ALERT_LABEL[a.kind]).join(" · ")}</div>}
             {!r.activated_at && <div className="tiny muted">Invitation pas encore ouverte</div>}
+            {noPush && <div className="tiny muted">🔕 Notifications pas activées</div>}
             {r.pause_until && r.pause_until >= todayISO() && <div className="tiny" style={{ color: "var(--vert)" }}>⏸️ En pause jusqu'au {fmtShort(r.pause_until)}</div>}
           </div></div>
       </td>

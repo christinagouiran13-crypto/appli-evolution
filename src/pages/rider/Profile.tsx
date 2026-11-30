@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { compressImage, upload } from "../../lib/storage";
-import { currentPushState, disablePush, enablePush, isIOS, isStandalone } from "../../lib/push";
+import { currentPushState, disablePush, enablePush, isIOS, isStandalone, testPush } from "../../lib/push";
 import { g, programLabel } from "../../lib/text";
 import { fmtDate } from "../../lib/dates";
 import type { Profile as P } from "../../lib/types";
@@ -25,6 +25,7 @@ export default function Profile() {
   const [err, setErr] = useState<string | null>(null);
   const [push, setPush] = useState<string>("unknown");
   const [deletion, setDeletion] = useState(false);
+  const [pushMsg, setPushMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -48,8 +49,23 @@ export default function Profile() {
     await save({ avatar_path: path });
   }
 
+  async function sendTest() {
+    setPushMsg("Envoi en cours…");
+    try {
+      let r = await testPush();
+      if (r.sent === 0) {
+        // Abonnement muet : on le refait à neuf, puis on réessaie
+        await enablePush(); setPush("on");
+        r = await testPush();
+      }
+      setPushMsg(r.sent > 0
+        ? "C'est parti ! Tu dois recevoir une notification dans quelques secondes. Si rien n'arrive, regarde les réglages ci-dessous."
+        : "La notification n'a pas pu partir. Touche « Désactiver », puis « Activer » à nouveau.");
+    } catch (e) { setPushMsg((e as Error).message); }
+  }
+
   async function togglePush() {
-    setErr(null);
+    setErr(null); setPushMsg(null);
     try {
       if (push === "on") { await disablePush(); setPush("off"); }
       else { await enablePush(); setPush("on"); }
@@ -112,12 +128,28 @@ export default function Profile() {
           </div>
         ) : push === "denied" ? (
           <div className="small muted">Les notifications sont bloquées. Autorise-les dans les réglages de ton téléphone, rubrique Notifications, puis Évolution.</div>
+        ) : push === "on" ? (
+          <>
+            <div className="success">✅ Activées sur ce téléphone</div>
+            <div className="row wrap">
+              <button className="btn btn-sm" onClick={sendTest}><Icon name="bell" size={18} />M'envoyer une notification de test</button>
+              <button className="btn btn-sm btn-light" onClick={togglePush}>Désactiver</button>
+            </div>
+            {pushMsg && <div className="small">{pushMsg}</div>}
+            <div className="hint">
+              Rien ne s'affiche ? Vérifie dans les <b>Réglages</b> du téléphone, rubrique <b>Notifications</b>, puis <b>Évolution</b>, que « Autoriser les notifications » est activé.
+              {isIOS() ? " Vérifie aussi que le mode Concentration (lune) ne bloque pas Évolution." : ""}
+            </div>
+          </>
         ) : (
-          <button className={`btn btn-sm ${push === "on" ? "btn-light" : ""}`} style={{ alignSelf: "flex-start" }} onClick={togglePush}>
-            <Icon name="bell" size={18} />{push === "on" ? "Désactiver sur ce téléphone" : "Activer sur ce téléphone"}
-          </button>
+          <>
+            <div className="error">🔕 Pas encore activées sur ce téléphone : tu ne reçois rien pour l'instant.</div>
+            <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={togglePush}>
+              <Icon name="bell" size={18} />Activer sur ce téléphone
+            </button>
+          </>
         )}
-        {([
+        {push === "on" && ([
           ["messages", "Nouveaux messages"],
           ...(isRider ? [["checkin", "Rappel de check-in"], ["competition", "Veille et lendemain de concours"], ["session", "Rappel de séance"]] : []),
         ] as [keyof P["notif_prefs"], string][]).map(([k, label]) => (
