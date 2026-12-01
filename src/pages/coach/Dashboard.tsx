@@ -27,7 +27,21 @@ const ACTION: Record<string, { label: string; tab: string }> = {
 type Filter = "all" | "todo" | "weekend" | "alumni" | "archived";
 
 export default function Dashboard() {
-  const { me, settings } = useMe();
+  const { me, settings, isHead } = useMe();
+  const [reports, setReports] = useState<{ id: string; rider_id: string; author: string; session: string; created_at: string }[]>([]);
+  useEffect(() => {
+    if (!isHead) return;
+    (async () => {
+      const { data } = await supabase.from("session_reports").select("id, rider_id, author_id, created_at, sessions(number, theme)")
+        .is("read_at", null).neq("author_id", me.id).order("created_at", { ascending: false });
+      const rs = (data ?? []) as unknown as { id: string; rider_id: string; author_id: string; created_at: string; sessions: { number: number | null; theme: string } | null }[];
+      const ids = [...new Set(rs.map((x) => x.author_id))];
+      const { data: ps } = ids.length ? await supabase.from("profiles").select("id, first_name").in("id", ids) : { data: [] };
+      const names = new Map((ps ?? []).map((x) => [x.id as string, x.first_name as string]));
+      setReports(rs.map((x) => ({ id: x.id, rider_id: x.rider_id, author: names.get(x.author_id) ?? "", created_at: x.created_at,
+        session: `Séance ${x.sessions?.number ?? ""} · ${x.sessions?.theme ?? ""}` })));
+    })();
+  }, [isHead, me.id]);
   const nav = useNavigate();
   const { rows, alerts, loading, reload, kpis, weekend } = useCoachData();
   const [filter, setFilter] = useState<Filter>("all");
@@ -70,7 +84,26 @@ export default function Dashboard() {
         <Kpi label="À traiter" value={kpis.todo} note={kpis.todo ? "Détail ci-dessous" : "Tout va bien"} />
       </div>
 
-      <section className="stack">
+      {reports.length > 0 && (
+        <section className="stack">
+          <h2 className="h2" style={{ fontSize: 20 }}>📝 Comptes rendus à lire</h2>
+          <div className="cards">
+            {reports.map((x) => {
+              const r = byId.get(x.rider_id);
+              return (
+                <div key={x.id} className="card card-lg stack-sm">
+                  <div className="row"><Avatar path={r?.avatar_path} name={r?.first_name ?? "?"} size={32} /><span className="bold">{r?.first_name} {r?.last_name}</span></div>
+                  <div className="small">{x.session}</div>
+                  <div className="tiny muted">Par {x.author} · {relativeDay(x.created_at)}</div>
+                  <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => nav(`/coach/cliente/${x.rider_id}?onglet=seances`)}>Lire</button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {isHead && <section className="stack">
         <h2 className="h2" style={{ fontSize: 20 }}>À traiter en priorité</h2>
         {alerts.length === 0 && <div className="empty">Rien à traiter : toutes tes clientes vont bien. Profite !</div>}
         <div className="cards">
@@ -95,7 +128,7 @@ export default function Dashboard() {
             );
           })}
         </div>
-      </section>
+      </section>}
 
       <section className="stack">
         <div className="row-between wrap">

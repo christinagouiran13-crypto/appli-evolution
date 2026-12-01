@@ -58,7 +58,8 @@ Deno.serve(async (req) => {
       title = "Christina";
       url = "/messages?fil=coach";
     } else {
-      const { data } = await db.from("profiles").select("id, notif_prefs").eq("role", "coach");
+      // Conversations privées : seulement Christina (pas les coachs de l'équipe)
+      const { data } = await db.from("profiles").select("id, notif_prefs").eq("role", "coach").eq("team_coach", false);
       recipients = data ?? [];
       title = m.kind === "urgent"
         ? `🚨 URGENCE · ${sender?.first_name ?? "une cliente"}`

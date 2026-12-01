@@ -13,6 +13,7 @@ export type Profile = {
   program_start: string | null;
   status: Status;
   is_junior: boolean;
+  team_coach: boolean;
   parent_name: string | null;
   parent_email: string | null;
   parent_consent_at: string | null;
@@ -105,4 +106,11 @@ export type JuniorMission = { id: string; position: number; title: string; body:
 export type Feedback = {
   id: string; rider_id: string; competition_id: string | null; date: string; title: string;
   answers: Record<string, string>; coach_read_at: string | null; created_at: string;
+};
+
+export type SessionReport = {
+  id: string; session_id: string; rider_id: string; author_id: string;
+  attention_score: string | null; liked: string | null; implemented: string | null;
+  stop_answer: string | null; action_plan: string | null; notes: string | null;
+  read_at: string | null; created_at: string; updated_at: string;
 };

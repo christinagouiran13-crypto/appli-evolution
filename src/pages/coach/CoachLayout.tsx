@@ -1,9 +1,11 @@
 import { NavLink, Outlet } from "react-router-dom";
 import logo from "../../components/logo-vert.svg";
 import { CoachPushBanner } from "../../components/CoachPushBanner";
+import { useMe } from "../../lib/auth";
 
 export default function CoachLayout() {
-  const links = [
+  const { isHead } = useMe();
+  const all = [
     { to: "/coach", label: "Tableau de bord", end: true },
     { to: "/coach/messages", label: "Messages" },
     { to: "/coach/inviter", label: "Inviter une cliente" },
@@ -11,6 +13,8 @@ export default function CoachLayout() {
     { to: "/coach/messages-auto", label: "Messages auto et réponses types" },
     { to: "/coach/reglages", label: "Réglages" },
   ];
+  // Coach de l'équipe : tableau de bord et fiches seulement
+  const links = isHead ? all : [all[0], { to: "/coach/profil", label: "Mon profil" }];
   return (
     <div className="coach">
       <CoachPushBanner />

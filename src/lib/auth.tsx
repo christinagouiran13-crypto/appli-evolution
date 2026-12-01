@@ -86,5 +86,7 @@ export function useAuth() {
 // Profil garanti (pages protégées)
 export function useMe() {
   const { profile, settings, refresh } = useAuth();
-  return { me: profile!, settings, refresh };
+  // Coach principale (Christina) ou coach de l'équipe
+  const isHead = profile?.role === "coach" && !profile.team_coach;
+  return { me: profile!, settings, refresh, isHead };
 }

@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
   const tomorrow = addDays(today, 1);
   const yesterday = addDays(today, -1);
 
-  const { data: coach } = await db.from("profiles").select("id").eq("role", "coach").order("created_at").limit(1).single();
+  const { data: coach } = await db.from("profiles").select("id").eq("role", "coach").eq("team_coach", false).order("created_at").limit(1).single();
   if (!coach) return json({ skipped: "no coach" });
 
   const { data: tpls } = await db.from("auto_messages").select("code, body, enabled");
