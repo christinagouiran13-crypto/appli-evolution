@@ -7,6 +7,7 @@ import { BADGES, PROGRAM_LABEL, STARTER_SESSIONS, badgeName, programLabel } from
 import { newId, upload } from "../../lib/storage";
 import type { SessionReport } from "../../lib/types";
 import { SessionReportBox } from "../../components/SessionReport";
+import { BookingModal } from "../../components/BookingModal";
 import type { Checkin, Debrief, Feedback, Phase, Profile, Routine, RoutineAudio, Session, WeeklyGoals } from "../../lib/types";
 import { Avatar } from "../../components/Avatar";
 import { Chat } from "../../components/Chat";
@@ -311,6 +312,7 @@ function Seances({ p }: { p: Profile }) {
   const [reports, setReports] = useState<Map<string, SessionReport>>(new Map());
   const [authors, setAuthors] = useState<Map<string, string>>(new Map());
   const [msg, setMsg] = useState<string | null>(null);
+  const [booking, setBooking] = useState(false);
   const load = useCallback(() => {
     supabase.from("sessions").select("*").eq("rider_id", p.id).order("number", { nullsFirst: false }).order("scheduled_at").then(({ data }) => setList((data as Session[]) ?? []));
     supabase.from("session_reports").select("*").eq("rider_id", p.id).then(async ({ data }) => {
@@ -351,6 +353,17 @@ function Seances({ p }: { p: Profile }) {
 
   return (
     <div className="stack">
+      {p.status === "active" && (() => {
+        const nextBilan = !p.is_junior && list.find((s) => !s.done && !s.scheduled_at && !s.booked_at)?.theme === "Bilan";
+        return (
+          <>
+            <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => setBooking(true)}>
+              <Icon name="calendar" size={18} />{nextBilan ? `Réserver son bilan` : `Réserver une séance pour ${p.first_name}`}
+            </button>
+            {booking && <BookingModal rider={p} bilan={nextBilan} onClose={() => setBooking(false)} onBooked={load} />}
+          </>
+        );
+      })()}
       <div className="hint">Quand elle réserve depuis l'appli, la séance suivante se marque « Réservée » toute seule (avec la date si la clé Calendly est configurée). Tu peux toujours corriger une date ici.</div>
       {list.length === 0 && p.program === "starter90" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={createStarter}>Créer ses 5 séances Starter 90</button>}
       {msg && <div className="success">{msg}</div>}
