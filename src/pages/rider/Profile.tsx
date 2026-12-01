@@ -18,7 +18,7 @@ export default function Profile() {
   const me = profile!;
   const [f, setF] = useState({
     first_name: me.first_name, discipline: me.discipline ?? "", level: me.level ?? "",
-    horse_name: me.horse_name ?? "", season_goal: me.season_goal ?? "",
+    horse_name: me.horse_name ?? "",
   });
   const [prefs, setPrefs] = useState(me.notif_prefs);
   const [saved, setSaved] = useState<string | null>(null);
@@ -110,8 +110,7 @@ export default function Profile() {
               <input id="lv" className="input" placeholder="Ex. : Amateur 2, Club 1…" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} onBlur={() => save({ level: f.level })} /></div>
             <div className="field"><label htmlFor="hn">Nom de mon cheval</label>
               <input id="hn" className="input" value={f.horse_name} onChange={(e) => setF({ ...f, horse_name: e.target.value })} onBlur={() => save({ horse_name: f.horse_name })} /></div>
-            <div className="field"><label htmlFor="sg">Mon objectif de saison</label>
-              <textarea id="sg" className="textarea" rows={2} placeholder="Fixé avec Christina lors du premier module" value={f.season_goal} onChange={(e) => setF({ ...f, season_goal: e.target.value })} onBlur={() => save({ season_goal: f.season_goal })} /></div>
+            <Link to="/objectifs" className="card card-link"><div className="grow"><div className="h3">Mes objectifs</div><div className="small muted">Finalité, processus et objectifs de la semaine</div></div><Icon name="chevron" size={18} /></Link>
           </>
         )}
         {saved && <div className="success">{saved}</div>}

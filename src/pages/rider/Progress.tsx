@@ -51,7 +51,7 @@ export default function Progress() {
 
       {me.season_goal && (
         <section className="card stack-sm">
-          <div className="eyebrow">Objectif de saison</div>
+          <div className="eyebrow">Mon objectif de finalité</div>
           <div className="h3">{me.season_goal}</div>
           <div className="progress" role="progressbar" aria-valuenow={me.season_goal_progress} aria-valuemin={0} aria-valuemax={100}>
             <div style={{ width: `${me.season_goal_progress}%` }} />

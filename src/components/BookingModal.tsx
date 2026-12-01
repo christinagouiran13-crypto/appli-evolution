@@ -5,7 +5,7 @@ import { Modal } from "./Modal";
 import { Celebration } from "./Celebration";
 
 // Réservation Calendly dans l'appli : la réservation est détectée automatiquement
-export function BookingModal({ onClose, onBooked }: { onClose: () => void; onBooked: () => void }) {
+export function BookingModal({ onClose, onBooked, bilan }: { onClose: () => void; onBooked: () => void; bilan?: boolean }) {
   const { profile, settings } = useAuth();
   const [done, setDone] = useState<{ number: number | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export function BookingModal({ onClose, onBooked }: { onClose: () => void; onBoo
   }, [onBooked]);
 
   if (!settings || !profile) return null;
-  const url = new URL(settings.calendly_url);
+  const url = new URL(bilan && settings.calendly_bilan_url ? settings.calendly_bilan_url : settings.calendly_url);
   url.searchParams.set("embed_domain", location.host);
   url.searchParams.set("embed_type", "Inline");
   url.searchParams.set("hide_gdpr_banner", "1");

@@ -23,6 +23,7 @@ export type Profile = {
   horse_name: string | null;
   season_goal: string | null;
   season_goal_progress: number;
+  process_goals: GoalItem[];
   avatar_path: string | null;
   anchor_word: string | null;
   current_module: string | null;
@@ -39,6 +40,7 @@ export type Profile = {
 export type Settings = {
   app_url: string;
   calendly_url: string;
+  calendly_bilan_url: string | null;
   training_url: string;
   response_time_text: string;
   slots_text: string;

@@ -23,7 +23,7 @@ export function resultLabel(code: string | null) {
   return RESULTS.find((r) => r.code === code)?.label ?? "—";
 }
 
-export const STARTER_SESSIONS = ["Objectifs", "Concentration", "Confiance en soi", "Gestion des émotions", "Plan d'action"];
+export const STARTER_SESSIONS = ["Objectifs", "Concentration", "Confiance en soi", "Gestion des émotions", "Plan d'action", "Bilan"];
 
 export const CHECKIN_METRICS = [
   { key: "confidence", label: "Confiance en moi", low: "Fragile", high: "Solide" },

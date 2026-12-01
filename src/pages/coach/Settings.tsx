@@ -46,6 +46,8 @@ export default function Settings() {
       <section className="card card-lg stack">
         <h2 className="h2">Liens et textes</h2>
         <div className="field"><label htmlFor="sc">Lien Calendly</label><input id="sc" className="input" value={f.calendly_url} onChange={(e) => setF({ ...f, calendly_url: e.target.value })} /></div>
+        <div className="field"><label htmlFor="scb">Lien Calendly du bilan Starter (appel de 15 min, séance 6)</label>
+          <input id="scb" className="input" placeholder="Laisse vide pour utiliser le lien ci-dessus" value={f.calendly_bilan_url ?? ""} onChange={(e) => setF({ ...f, calendly_bilan_url: e.target.value.trim() || null })} /></div>
         <div className="field"><label htmlFor="st">Lien de la plateforme de formation (Systemio)</label><input id="st" className="input" value={f.training_url} onChange={(e) => setF({ ...f, training_url: e.target.value })} /></div>
         <div className="field"><label htmlFor="sr">Horaires de réponse (affichés dans la messagerie)</label><input id="sr" className="input" value={f.response_time_text} onChange={(e) => setF({ ...f, response_time_text: e.target.value })} /></div>
         <div className="field"><label htmlFor="ss">Créneaux de séance (affichés dans « Mes séances »)</label><input id="ss" className="input" value={f.slots_text} onChange={(e) => setF({ ...f, slots_text: e.target.value })} /></div>

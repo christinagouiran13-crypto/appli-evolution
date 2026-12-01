@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { useMe } from "../../lib/auth";
+import { useAuth, useMe } from "../../lib/auth";
 import { addDays, currentWeek, fmtShort } from "../../lib/dates";
 import type { GoalItem, WeeklyGoals } from "../../lib/types";
 import { BackHeader } from "../../components/BackHeader";
@@ -44,6 +44,9 @@ function GoalList({ items, onChange, placeholder, readOnly }: {
 
 export default function Goals() {
   const { me } = useMe();
+  const { refresh } = useAuth();
+  const [finale, setFinale] = useState(me.season_goal ?? "");
+  const [process, setProcess] = useState<GoalItem[]>(me.process_goals ?? []);
   const [week, setWeek] = useState(currentWeek());
   const [g, setG] = useState<Pick<WeeklyGoals, "goals" | "process_goals" | "takeaway">>({ goals: [], process_goals: [], takeaway: "" });
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -70,12 +73,44 @@ export default function Goals() {
     setSaved(error ? "error" : "saved");
   }
 
+  async function saveProfile(patch: { season_goal?: string | null; process_goals?: GoalItem[] }) {
+    if (readOnly) return;
+    setSaved("saving");
+    const { error } = await supabase.from("profiles").update(patch).eq("id", me.id);
+    setSaved(error ? "error" : "saved");
+    if (!error) refresh();
+  }
+
   return (
     <div className="page">
       <BackHeader label={isCurrent ? "Cette semaine" : `Semaine du ${fmtShort(week)}`} />
       <div className="stack-sm">
-        <h1 className="h1">Mes objectifs de la semaine</h1>
-        {me.season_goal && <p className="muted" style={{ margin: 0 }}>Objectif de saison : <b>{me.season_goal}</b></p>}
+        <h1 className="h1">Mes objectifs</h1>
+        <p className="muted" style={{ margin: 0 }}>Trois niveaux, comme dans le module 1 : où tu veux arriver, ce que tu travailles pour y aller, et ta semaine.</p>
+      </div>
+
+      <section className="card-rose stack">
+        <div className="stack-sm">
+          <h2 className="h2">🎯 Mon objectif de finalité</h2>
+          <div className="small">Là où tu veux être à la fin de tes 3 mois.</div>
+        </div>
+        <textarea className="textarea" rows={2} disabled={readOnly} aria-label="Mon objectif de finalité"
+          placeholder="Ex. : courir mon premier Amateur 2 sereine et concentrée du début à la fin"
+          value={finale} onChange={(e) => setFinale(e.target.value)}
+          onBlur={() => finale.trim() !== (me.season_goal ?? "") && saveProfile({ season_goal: finale.trim() || null })} />
+      </section>
+
+      <section className="stack">
+        <div className="stack-sm">
+          <h2 className="h2">🧭 Mes objectifs de processus</h2>
+          <div className="hint">Ce que tu contrôles et que tu travailles pour y arriver : respiration, regard, routine… Ils restent d'une semaine à l'autre. Coche quand c'est acquis.</div>
+        </div>
+        <GoalList items={process} readOnly={readOnly} placeholder="Ex. : 3 respirations avant d'entrer en piste"
+          onChange={(v) => { setProcess(v); saveProfile({ process_goals: v }); }} />
+      </section>
+
+      <div className="stack-sm">
+        <h2 className="h2">📅 Mes objectifs de la semaine</h2>
       </div>
       <div className="row-between">
         <button className="btn btn-light btn-sm" onClick={() => setWeek(addDays(week, -7))}>← Semaine précédente</button>
@@ -85,20 +120,18 @@ export default function Goals() {
         <>
           <section className="stack">
             <div className="stack-sm">
-              <h2 className="h2">Mes objectifs</h2>
               <div className="hint">Ce que tu veux réussir cette semaine, à cheval ou en concours.</div>
             </div>
             <GoalList items={g.goals} readOnly={readOnly} placeholder="Ex. : enchaîner le parcours sans m'arrêter"
               onChange={(goals) => save({ ...g, goals })} />
           </section>
-          <section className="stack">
+          {g.process_goals.length > 0 && <section className="stack">
             <div className="stack-sm">
-              <h2 className="h2">Mes objectifs de processus</h2>
-              <div className="hint">Ce que tu contrôles : respiration, regard, routine…</div>
+              <h3 className="h3">Processus notés cette semaine</h3>
             </div>
             <GoalList items={g.process_goals} readOnly={readOnly} placeholder="Ex. : 3 respirations avant d'entrer en piste"
               onChange={(process_goals) => save({ ...g, process_goals })} />
-          </section>
+          </section>}
           <section className="field">
             <label htmlFor="take">En fin de semaine : ce que je retiens</label>
             <textarea id="take" className="textarea" disabled={readOnly} value={g.takeaway ?? ""}
@@ -107,7 +140,7 @@ export default function Goals() {
           </section>
           <div className="hint" aria-live="polite">
             {saved === "saving" && "Enregistrement…"}
-            {saved === "saved" && "Enregistré. Christina voit tes objectifs dans ta fiche."}
+            {saved === "saved" && "Enregistré. Christina voit tous tes objectifs."}
             {saved === "error" && "Pas enregistré : vérifie ta connexion."}
           </div>
         </>

@@ -21,7 +21,7 @@ export default function Privacy() {
           <h2 className="h2">Ce que l'appli enregistre</h2>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             <li>Ton compte : prénom, nom, e-mail, programme suivi et sa date de début.</li>
-            <li>Ton profil : photo, discipline, niveau, nom de ton cheval, objectif de saison (si tu les renseignes).</li>
+            <li>Ton profil : photo, discipline, niveau, nom de ton cheval, tes objectifs (si tu les renseignes).</li>
             <li>Ton suivi : check-ins (confiance, stress, concentration, motivation), objectifs de la semaine,
               concours, débriefs, routine.</li>
             <li>Tes messages, photos et vocaux, dans le groupe et avec Christina.</li>
