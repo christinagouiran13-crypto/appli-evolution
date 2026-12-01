@@ -110,7 +110,7 @@ export default function Profile() {
               <input id="lv" className="input" placeholder="Ex. : Amateur 2, Club 1…" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} onBlur={() => save({ level: f.level })} /></div>
             <div className="field"><label htmlFor="hn">Nom de mon cheval</label>
               <input id="hn" className="input" value={f.horse_name} onChange={(e) => setF({ ...f, horse_name: e.target.value })} onBlur={() => save({ horse_name: f.horse_name })} /></div>
-            <Link to="/objectifs" className="card card-link"><div className="grow"><div className="h3">Mes objectifs</div><div className="small muted">Finalité, séance et processus</div></div><Icon name="chevron" size={18} /></Link>
+            <Link to="/objectifs" className="card card-link"><div className="grow"><div className="h3">Mes objectifs</div><div className="small muted">Finalité, puis séance et processus chaque semaine</div></div><Icon name="chevron" size={18} /></Link>
           </>
         )}
         {saved && <div className="success">{saved}</div>}
