@@ -46,7 +46,6 @@ export default function Goals() {
   const { me } = useMe();
   const { refresh } = useAuth();
   const [finale, setFinale] = useState(me.season_goal ?? "");
-  const [ultime, setUltime] = useState(me.ultimate_goal ?? "");
   const [process, setProcess] = useState<GoalItem[]>(me.process_goals ?? []);
   const [week, setWeek] = useState(currentWeek());
   const [g, setG] = useState<Pick<WeeklyGoals, "goals" | "process_goals" | "takeaway">>({ goals: [], process_goals: [], takeaway: "" });
@@ -74,7 +73,7 @@ export default function Goals() {
     setSaved(error ? "error" : "saved");
   }
 
-  async function saveProfile(patch: { season_goal?: string | null; ultimate_goal?: string | null; process_goals?: GoalItem[] }) {
+  async function saveProfile(patch: { season_goal?: string | null; process_goals?: GoalItem[] }) {
     if (readOnly) return;
     setSaved("saving");
     const { error } = await supabase.from("profiles").update(patch).eq("id", me.id);
@@ -87,7 +86,7 @@ export default function Goals() {
       <BackHeader label={isCurrent ? "Cette semaine" : `Semaine du ${fmtShort(week)}`} />
       <div className="stack-sm">
         <h1 className="h1">Mes objectifs</h1>
-        <p className="muted" style={{ margin: 0 }}>Les 4 niveaux d'objectifs du module 1, pour clarifier ton chemin vers le succès.</p>
+        <p className="muted" style={{ margin: 0 }}>Comme dans le module 1 : ton objectif de finalité, tes objectifs de séance et tes objectifs de processus.</p>
       </div>
 
       <section className="card-rose stack">
@@ -146,16 +145,6 @@ export default function Goals() {
           onChange={(v) => { setProcess(v); saveProfile({ process_goals: v }); }} />
       </section>
 
-      <section className="card-soft stack">
-        <div className="stack-sm">
-          <h2 className="h2">🌟 Mon objectif ultime</h2>
-          <div className="small">Ton rêve de cavalière, à long terme, au-delà de l'accompagnement.</div>
-        </div>
-        <textarea className="textarea" rows={2} disabled={readOnly} aria-label="Mon objectif ultime"
-          placeholder="Ex. : courir un Grand Prix avec mon cheval"
-          value={ultime} onChange={(e) => setUltime(e.target.value)}
-          onBlur={() => ultime.trim() !== (me.ultimate_goal ?? "") && saveProfile({ ultimate_goal: ultime.trim() || null })} />
-      </section>
       <div className="hint" aria-live="polite">
         {saved === "saving" && "Enregistrement…"}
         {saved === "saved" && "Enregistré. Christina voit tous tes objectifs."}
