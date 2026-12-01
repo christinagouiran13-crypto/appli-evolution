@@ -5,6 +5,8 @@ import { useMe } from "../../lib/auth";
 import { addDays, daysBetween, fmtDate, fmtDateTime, fmtShort, programProgress, relativeDay, todayISO } from "../../lib/dates";
 import { BADGES, PROGRAM_LABEL, STARTER_SESSIONS, badgeName, programLabel } from "../../lib/text";
 import { newId, upload } from "../../lib/storage";
+import type { SessionReport } from "../../lib/types";
+import { SessionReportBox } from "../../components/SessionReport";
 import type { Checkin, Debrief, Feedback, Phase, Profile, Routine, RoutineAudio, Session, WeeklyGoals } from "../../lib/types";
 import { Avatar } from "../../components/Avatar";
 import { Chat } from "../../components/Chat";
@@ -27,8 +29,10 @@ export default function ClientDetail() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const tab = params.get("onglet") ?? "suivi";
-  const { settings } = useMe();
+  const { settings, isHead } = useMe();
   const [p, setP] = useState<Profile | null>(null);
+  // Coach de l'équipe : pas de conversation privée, notes privées ni gestion
+  const tabs = TABS.filter(([k]) => isHead || !["messages", "notes", "gestion"].includes(k));
 
   const load = useCallback(() => {
     supabase.from("profiles").select("*").eq("id", id).single().then(({ data }) => setP(data as Profile));
@@ -55,24 +59,24 @@ export default function ClientDetail() {
           {p.role === "rider" && p.activated_at && <PushStatus id={p.id} />}
           {p.season_goal && <div className="small">Objectif de finalité : <b>{p.season_goal}</b> ({p.season_goal_progress} %)</div>}
         </div>
-        {p.status === "active" && <FinishButton p={p} onDone={load} />}
+        {isHead && p.status === "active" && <FinishButton p={p} onDone={load} />}
       </div>
 
       <div className="tabs-line" role="group" aria-label="Sections de la fiche">
-        {TABS.map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setParams({ onglet: k })}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setParams({ onglet: k })}>{l}</button>)}
       </div>
 
       {tab === "suivi" && <Suivi p={p} />}
       {tab === "debriefs" && <Debriefs p={p} />}
       {tab === "objectifs" && <Objectifs p={p} />}
-      {tab === "messages" && (
+      {isHead && tab === "messages" && (
         <div className="chat-embed"><Chat thread={p.id} className="chat" /></div>
       )}
       {tab === "routine" && <RoutineEditor p={p} onSaved={load} />}
       {tab === "indispensables" && <PersonalEssentials p={p} onSaved={load} />}
       {tab === "seances" && <Seances p={p} />}
-      {tab === "notes" && <Notes p={p} />}
-      {tab === "gestion" && <Gestion p={p} onSaved={load} />}
+      {isHead && tab === "notes" && <Notes p={p} />}
+      {isHead && tab === "gestion" && <Gestion p={p} onSaved={load} />}
     </>
   );
 }
@@ -304,9 +308,20 @@ function toLocalInput(iso: string | null) {
 
 function Seances({ p }: { p: Profile }) {
   const [list, setList] = useState<Session[]>([]);
+  const [reports, setReports] = useState<Map<string, SessionReport>>(new Map());
+  const [authors, setAuthors] = useState<Map<string, string>>(new Map());
   const [msg, setMsg] = useState<string | null>(null);
   const load = useCallback(() => {
     supabase.from("sessions").select("*").eq("rider_id", p.id).order("number", { nullsFirst: false }).order("scheduled_at").then(({ data }) => setList((data as Session[]) ?? []));
+    supabase.from("session_reports").select("*").eq("rider_id", p.id).then(async ({ data }) => {
+      const rs = (data ?? []) as SessionReport[];
+      setReports(new Map(rs.map((x) => [x.session_id, x])));
+      const ids = [...new Set(rs.map((x) => x.author_id))];
+      if (ids.length) {
+        const { data: ps } = await supabase.from("profiles").select("id, first_name").in("id", ids);
+        setAuthors(new Map((ps ?? []).map((x) => [x.id as string, x.first_name as string])));
+      }
+    });
   }, [p.id]);
   useEffect(load, [load]);
 
@@ -340,14 +355,15 @@ function Seances({ p }: { p: Profile }) {
       {list.length === 0 && p.program === "starter90" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={createStarter}>Créer ses 5 séances Starter 90</button>}
       {msg && <div className="success">{msg}</div>}
       <div className="cards">
-        {list.map((s) => <SessionCard key={s.id} s={s} onSave={save} onDelete={del} />)}
+        {list.map((s) => <SessionCard key={s.id} s={s} onSave={save} onDelete={del}
+          report={<SessionReportBox s={s} report={reports.get(s.id) ?? null} authorName={authors.get(reports.get(s.id)?.author_id ?? "")} onSaved={load} />} />)}
       </div>
       <button className="btn btn-sm btn-light" style={{ alignSelf: "flex-start" }} onClick={add}><Icon name="plus" size={16} />Ajouter une séance</button>
     </div>
   );
 }
 
-function SessionCard({ s, onSave, onDelete }: { s: Session; onSave: (s: Session) => void; onDelete: (s: Session) => void }) {
+function SessionCard({ s, onSave, onDelete, report }: { s: Session; onSave: (s: Session) => void; onDelete: (s: Session) => void; report: React.ReactNode }) {
   const [f, setF] = useState(s);
   useEffect(() => setF(s), [s]);
   return (
@@ -367,6 +383,7 @@ function SessionCard({ s, onSave, onDelete }: { s: Session; onSave: (s: Session)
         <button className="btn btn-sm" onClick={() => onSave(f)}>Enregistrer</button>
         <button className="btn btn-sm btn-ghost" onClick={() => onDelete(s)}>Supprimer</button>
       </div>
+      {report}
     </div>
   );
 }
@@ -528,6 +545,17 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
             <button key={k} className="pill" aria-pressed={p.status === k} onClick={() => save({ status: k }, `Statut : ${l}.`)}>{l}</button>
           ))}
         </div>
+      </section>
+
+      <section className="card card-lg stack">
+        <h2 className="h2">Coach de l'équipe</h2>
+        <div className="small">Elle rejoint l'équipe Évolution : elle quitte la liste des clientes et accède au tableau de bord et aux fiches (suivi, objectifs, routine, séances) pour envoyer ses comptes rendus. Elle ne voit ni tes conversations privées, ni tes notes privées, ni les réglages.</div>
+        <button className="btn btn-sm btn-light" style={{ alignSelf: "flex-start" }} onClick={async () => {
+          if (!confirm(`Passer ${p.first_name} en coach de l'équipe ? Elle ne sera plus cliente.`)) return;
+          const { error } = await supabase.rpc("make_team_coach", { uid: p.id });
+          if (error) { alert(error.message); return; }
+          location.href = "/coach";
+        }}>Passer {p.first_name} en coach de l'équipe</button>
       </section>
 
       <section className="card card-lg stack">

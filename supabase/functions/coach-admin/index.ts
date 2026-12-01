@@ -13,8 +13,8 @@ Deno.serve(async (req) => {
   const { data: userData } = await db.auth.getUser(token);
   const caller = userData?.user;
   if (!caller) return json({ error: "Connexion requise." }, 401);
-  const { data: me } = await db.from("profiles").select("role").eq("id", caller.id).single();
-  if (me?.role !== "coach") return json({ error: "Réservé à la coach." }, 403);
+  const { data: me } = await db.from("profiles").select("role, team_coach").eq("id", caller.id).single();
+  if (me?.role !== "coach" || me?.team_coach) return json({ error: "Réservé à Christina." }, 403);
 
   const body = await req.json().catch(() => ({}));
   const { data: settings } = await db.from("app_settings").select("app_url").single();
