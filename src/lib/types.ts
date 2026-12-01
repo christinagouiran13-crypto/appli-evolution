@@ -24,6 +24,7 @@ export type Profile = {
   season_goal: string | null;
   season_goal_progress: number;
   process_goals: GoalItem[];
+  ultimate_goal: string | null;
   avatar_path: string | null;
   anchor_word: string | null;
   current_module: string | null;
