@@ -62,3 +62,4 @@ Date : 10 novembre 2026. Ces choix complètent le cahier des charges (version 1)
 - Starter 90 : 6e séance « Bilan » (appel de 15 min avec Christina, moment où elle propose Level Up). Lien Calendly dédié au bilan possible dans les Réglages (sinon lien habituel).
 - Objectifs alignés sur le module 1 « Les 4 niveaux d'objectifs » : finalité, séance (saisis à la semaine), processus, ultime, avec les questions du module comme aide.
 - Objectif ultime retiré à la demande de Christina : on garde finalité, séance et processus.
+- Objectifs simplifiés (demande de Christina) : objectif de finalité en haut, puis chaque semaine objectifs de séance + objectifs de processus + ce que je retiens. Plus de liste de processus permanente.

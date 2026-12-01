@@ -46,7 +46,6 @@ export default function Goals() {
   const { me } = useMe();
   const { refresh } = useAuth();
   const [finale, setFinale] = useState(me.season_goal ?? "");
-  const [process, setProcess] = useState<GoalItem[]>(me.process_goals ?? []);
   const [week, setWeek] = useState(currentWeek());
   const [g, setG] = useState<Pick<WeeklyGoals, "goals" | "process_goals" | "takeaway">>({ goals: [], process_goals: [], takeaway: "" });
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -73,7 +72,7 @@ export default function Goals() {
     setSaved(error ? "error" : "saved");
   }
 
-  async function saveProfile(patch: { season_goal?: string | null; process_goals?: GoalItem[] }) {
+  async function saveProfile(patch: { season_goal?: string | null; }) {
     if (readOnly) return;
     setSaved("saving");
     const { error } = await supabase.from("profiles").update(patch).eq("id", me.id);
@@ -86,7 +85,7 @@ export default function Goals() {
       <BackHeader label={isCurrent ? "Cette semaine" : `Semaine du ${fmtShort(week)}`} />
       <div className="stack-sm">
         <h1 className="h1">Mes objectifs</h1>
-        <p className="muted" style={{ margin: 0 }}>Comme dans le module 1 : ton objectif de finalité, tes objectifs de séance et tes objectifs de processus.</p>
+        <p className="muted" style={{ margin: 0 }}>Ton objectif de finalité, puis chaque semaine tes objectifs de séance et de processus.</p>
       </div>
 
       <section className="card-rose stack">
@@ -105,7 +104,7 @@ export default function Goals() {
       </section>
 
       <div className="stack-sm">
-        <h2 className="h2">📅 Mes objectifs de séance</h2>
+        <h2 className="h2">📅 Ma semaine</h2>
       </div>
       <div className="row-between">
         <button className="btn btn-light btn-sm" onClick={() => setWeek(addDays(week, -7))}>← Semaine précédente</button>
@@ -115,18 +114,20 @@ export default function Goals() {
         <>
           <section className="stack">
             <div className="stack-sm">
+              <h3 className="h3">Mes objectifs de séance</h3>
               <div className="hint">Tes objectifs de séance pour tes entraînements de la semaine. Par rapport à ton objectif final, qu'est-ce que tu veux avancer ? Qu'est-ce qui te ferait dire, à la fin, que tu as progressé ?</div>
             </div>
             <GoalList items={g.goals} readOnly={readOnly} placeholder="Ex. : enchaîner le parcours sans m'arrêter"
               onChange={(goals) => save({ ...g, goals })} />
           </section>
-          {g.process_goals.length > 0 && <section className="stack">
+          <section className="stack">
             <div className="stack-sm">
-              <h3 className="h3">Processus notés cette semaine</h3>
+              <h3 className="h3">Mes objectifs de processus</h3>
+              <div className="hint">Les actions concrètes à mettre en place pour progresser. Quelles actions précises dois-tu mettre en place ?</div>
             </div>
             <GoalList items={g.process_goals} readOnly={readOnly} placeholder="Ex. : 3 respirations avant d'entrer en piste"
               onChange={(process_goals) => save({ ...g, process_goals })} />
-          </section>}
+          </section>
           <section className="field">
             <label htmlFor="take">En fin de semaine : ce que je retiens</label>
             <textarea id="take" className="textarea" disabled={readOnly} value={g.takeaway ?? ""}
@@ -135,15 +136,6 @@ export default function Goals() {
           </section>
         </>
       )}
-
-      <section className="stack">
-        <div className="stack-sm">
-          <h2 className="h2">🧭 Mes objectifs de processus</h2>
-          <div className="hint">Les actions concrètes à mettre en place pour avancer vers ton objectif de finalité. Quelles actions précises dois-tu mettre en place pour progresser ? Elles restent d'une semaine à l'autre : coche quand c'est acquis.</div>
-        </div>
-        <GoalList items={process} readOnly={readOnly} placeholder="Ex. : 3 respirations avant d'entrer en piste"
-          onChange={(v) => { setProcess(v); saveProfile({ process_goals: v }); }} />
-      </section>
 
       <div className="hint" aria-live="polite">
         {saved === "saving" && "Enregistrement…"}

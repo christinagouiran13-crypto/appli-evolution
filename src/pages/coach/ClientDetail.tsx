@@ -176,17 +176,14 @@ function Objectifs({ p }: { p: Profile }) {
       <div className="card card-lg stack-sm">
         <div className="eyebrow">Objectif de finalité</div>
         {p.season_goal ? <div className="h3">{p.season_goal}</div> : <div className="small muted">Pas encore noté.</div>}
-        <div className="eyebrow" style={{ marginTop: 8 }}>Objectifs de processus</div>
-        {(p.process_goals ?? []).length === 0 && <div className="small muted">Pas encore notés.</div>}
-        {(p.process_goals ?? []).map((x, i) => <div key={i} className="small">{x.done ? "✅" : "▫️"} {x.text}</div>)}
       </div>
       {list.length === 0 && <div className="empty">Pas encore d'objectifs de la semaine.</div>}
       {list.map((w) => (
         <div key={w.id} className="card card-lg stack-sm">
           <b>Semaine du {fmtShort(w.week_start)}</b>
-          {w.goals.length > 0 && <div className="small muted">Objectifs de séance de la semaine</div>}
+          {w.goals.length > 0 && <div className="small muted">Objectifs de séance</div>}
           {w.goals.map((x, i) => <div key={i} className="small">{x.done ? "✅" : "⬜️"} {x.text}</div>)}
-          {w.process_goals.length > 0 && <div className="small muted">Processus de la semaine</div>}
+          {w.process_goals.length > 0 && <div className="small muted">Objectifs de processus</div>}
           {w.process_goals.map((x, i) => <div key={i} className="small">{x.done ? "✅" : "⬜️"} {x.text}</div>)}
           {w.takeaway && <div className="small" style={{ background: "var(--creme)", padding: 10, borderRadius: 10 }}>Ce qu'elle retient : {w.takeaway}</div>}
         </div>
