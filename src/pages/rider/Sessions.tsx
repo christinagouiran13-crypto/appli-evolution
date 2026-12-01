@@ -24,6 +24,10 @@ export default function Sessions() {
   const past = sessions.filter((s) => s.done || (s.scheduled_at && s.scheduled_at < now));
 
   const book = () => setBooking(true);
+  // La prochaine séance à réserver est le bilan (appel de 15 min avec Christina)
+  const nextIsBilan = !me.is_junior && toBook[0]?.theme === "Bilan";
+  const bilanHint = (s: Session) => s.theme === "Bilan" && !me.is_junior
+    ? <div className="small muted">Un appel de 15 minutes avec Christina pour faire le point sur tes 3 mois et voir la suite ensemble.</div> : null;
 
   return (
     <div className="page">
@@ -35,9 +39,9 @@ export default function Sessions() {
 
       {me.status === "active" && (
         <div className="card-soft stack">
-          <div className="h3">Prendre rendez-vous</div>
+          <div className="h3">{nextIsBilan ? "Réserver mon bilan avec Christina" : "Prendre rendez-vous"}</div>
           <div className="small">Choisis ton créneau dans l'agenda de Christina, directement ici. Ta séance s'ajoute toute seule{me.is_junior ? ", et après chaque séance ta nouvelle mission arrive dans tes messages" : ""}.</div>
-          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={book}><Icon name="calendar" size={18} />Réserver ma séance</button>
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={book}><Icon name="calendar" size={18} />{nextIsBilan ? "Réserver mon bilan" : "Réserver ma séance"}</button>
         </div>
       )}
 
@@ -50,6 +54,7 @@ export default function Sessions() {
               <div className="h3">{s.number ? `Séance ${s.number} · ` : ""}{s.theme || "Séance"}</div>
             </div>
             <div className="small bold" style={{ color: "var(--vert)" }}>{fmtDateTime(s.scheduled_at)}</div>
+            {bilanHint(s)}
             {s.prep && <div className="small"><b>À préparer : </b>{s.prep}</div>}
             {s.visio_url && <a className="btn btn-sm btn-light" style={{ alignSelf: "flex-start" }} href={s.visio_url} target="_blank" rel="noreferrer">Rejoindre la visio</a>}
           </div>
@@ -70,6 +75,7 @@ export default function Sessions() {
           {toBook.map((s) => (
             <div key={s.id} className="card row">
               <div className="grow"><div className="h3">{s.number ? `Séance ${s.number} · ` : ""}{s.theme}</div>
+                {bilanHint(s)}
                 {s.prep && <div className="small muted">À préparer : {s.prep}</div>}</div>
               <span className="tag tag-rose">À réserver</span>
             </div>
@@ -89,7 +95,7 @@ export default function Sessions() {
           ))}
         </section>
       )}
-      {booking && <BookingModal onClose={() => setBooking(false)} onBooked={load} />}
+      {booking && <BookingModal bilan={nextIsBilan} onClose={() => setBooking(false)} onBooked={load} />}
     </div>
   );
 }

@@ -53,7 +53,7 @@ export default function ClientDetail() {
             {isPaused(p) ? ` · ⏸️ en pause jusqu'au ${fmtShort(p.pause_until)}` : ""}
           </div>
           {p.role === "rider" && p.activated_at && <PushStatus id={p.id} />}
-          {p.season_goal && <div className="small">Objectif de saison : <b>{p.season_goal}</b> ({p.season_goal_progress} %)</div>}
+          {p.season_goal && <div className="small">Objectif de finalité : <b>{p.season_goal}</b> ({p.season_goal_progress} %)</div>}
         </div>
         {p.status === "active" && <FinishButton p={p} onDone={load} />}
       </div>
@@ -173,13 +173,20 @@ function Objectifs({ p }: { p: Profile }) {
   }, [p.id]);
   return (
     <div className="cards">
-      {list.length === 0 && <div className="empty">Pas encore d'objectifs notés.</div>}
+      <div className="card card-lg stack-sm">
+        <div className="eyebrow">Objectif de finalité (fin des 3 mois)</div>
+        {p.season_goal ? <div className="h3">{p.season_goal}</div> : <div className="small muted">Pas encore noté.</div>}
+        <div className="eyebrow" style={{ marginTop: 8 }}>Objectifs de processus</div>
+        {(p.process_goals ?? []).length === 0 && <div className="small muted">Pas encore notés.</div>}
+        {(p.process_goals ?? []).map((x, i) => <div key={i} className="small">{x.done ? "✅" : "▫️"} {x.text}</div>)}
+      </div>
+      {list.length === 0 && <div className="empty">Pas encore d'objectifs de la semaine.</div>}
       {list.map((w) => (
         <div key={w.id} className="card card-lg stack-sm">
           <b>Semaine du {fmtShort(w.week_start)}</b>
-          {w.goals.length > 0 && <div className="small muted">Objectifs</div>}
+          {w.goals.length > 0 && <div className="small muted">Objectifs de la semaine</div>}
           {w.goals.map((x, i) => <div key={i} className="small">{x.done ? "✅" : "⬜️"} {x.text}</div>)}
-          {w.process_goals.length > 0 && <div className="small muted">Processus</div>}
+          {w.process_goals.length > 0 && <div className="small muted">Processus de la semaine</div>}
           {w.process_goals.map((x, i) => <div key={i} className="small">{x.done ? "✅" : "⬜️"} {x.text}</div>)}
           {w.takeaway && <div className="small" style={{ background: "var(--creme)", padding: 10, borderRadius: 10 }}>Ce qu'elle retient : {w.takeaway}</div>}
         </div>
@@ -488,7 +495,7 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
           {end && <span className="hint">Fin prévue : {fmtDate(end)}</span>}</div>
         <div className="field"><label htmlFor="gcm">Module de formation en cours (affiché sur son accueil)</label>
           <input id="gcm" className="input" placeholder="Ex. : Module 3 · Confiance en soi" value={f.current_module} onChange={(e) => setF({ ...f, current_module: e.target.value })} /></div>
-        <div className="field"><label htmlFor="gsp">Avancée vers l'objectif de saison : {f.season_goal_progress} %</label>
+        <div className="field"><label htmlFor="gsp">Avancée vers l'objectif de finalité : {f.season_goal_progress} %</label>
           <input id="gsp" type="range" min={0} max={100} step={5} value={f.season_goal_progress} onChange={(e) => setF({ ...f, season_goal_progress: Number(e.target.value) })} /></div>
         <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={async () => {
           if (junior !== p.is_junior) {
