@@ -16,7 +16,7 @@ import { FeedbackDetails } from "../../components/FeedbackDetails";
 import { Icon } from "../../components/Icon";
 import { LineChart } from "../../components/LineChart";
 import { SignedAudio } from "../../components/Media";
-import { PHASES } from "../rider/Routine";
+import { MoveTo, PHASES, moveToPhase } from "../rider/Routine";
 import { InviteLink } from "./Invite";
 import { ResourceManager } from "../../components/Resources";
 import { useTraining } from "../../lib/training";
@@ -267,11 +267,13 @@ function RoutineEditor({ p, onSaved }: { p: Profile; onSaved: () => void }) {
       <div className="two-col" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
         {PHASES.map((ph) => (
           <div key={ph.key} className="card card-lg stack-sm">
-            <h2 className="h2">{ph.label} le concours</h2>
+            <h2 className="h2">{ph.title}</h2>
+            <div className="tiny muted">{ph.hint}</div>
             {(r.steps[ph.key] ?? []).map((s, i) => (
               <div key={s.id} className="row" style={{ gap: 4 }}>
                 <input className="input grow" value={s.text} placeholder="Étape" aria-label={`Étape ${i + 1}`} onChange={(e) => setStep(ph.key, i, e.target.value)} />
                 <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Monter" onClick={() => move(ph.key, i, -1)}>↑</button>
+                <MoveTo current={ph.key} onMove={(to) => setR({ ...r, steps: moveToPhase(r.steps, ph.key, s.id, to) })} />
                 <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Supprimer l'étape" onClick={() => delStep(ph.key, i)}><Icon name="close" size={14} /></button>
               </div>
             ))}

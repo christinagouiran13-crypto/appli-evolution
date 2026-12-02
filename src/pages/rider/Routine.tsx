@@ -8,11 +8,21 @@ import { Icon } from "../../components/Icon";
 import { BackHeader } from "../../components/BackHeader";
 import { newId } from "../../lib/storage";
 
-export const PHASES: { key: Phase; label: string }[] = [
-  { key: "avant", label: "Avant" },
-  { key: "pendant", label: "Pendant" },
-  { key: "apres", label: "Après" },
+export const PHASES: { key: Phase; label: string; title: string; hint: string; ph: string }[] = [
+  { key: "quotidien", label: "Au quotidien", title: "Au quotidien",
+    hint: "Ce que tu fais chaque jour et à chaque séance à cheval : tes 3 points positifs, tes affirmations, ta respiration, ton journaling…",
+    ph: "Ex. : noter mes 3 points positifs après chaque séance" },
+  { key: "avant", label: "Avant", title: "Avant le concours",
+    hint: "Du réveil jusqu'à l'entrée en piste : sur la route, le matin, à la reconnaissance, en préparant ton cheval, à la détente.",
+    ph: "Ex. : 3 respirations au paddock" },
+  { key: "pendant", label: "Pendant", title: "Pendant le parcours",
+    hint: "Dans ton parcours : pour te lancer, en sortie de courbe, en cas de stress.",
+    ph: "Ex. : regarder loin en sortie de courbe" },
+  { key: "apres", label: "Après", title: "Après le concours",
+    hint: "Après ton parcours : pour récupérer, retenir le positif et débriefer.",
+    ph: "Ex. : noter 3 choses réussies" },
 ];
+const CONCOURS: Phase[] = ["avant", "pendant", "apres"];
 
 export default function Routine() {
   const { me, refresh } = useMe();
@@ -31,7 +41,10 @@ export default function Routine() {
   }, [me.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!r) return <div className="loading">Chargement…</div>;
-  const all = PHASES.flatMap((p) => r.steps[p.key] ?? []);
+  // La célébration ne compte que la routine de concours
+  const all = CONCOURS.flatMap((k) => r.steps[k] ?? []);
+  const info = PHASES.find((p) => p.key === phase)!;
+  const daily = phase === "quotidien";
   const steps = r.steps[phase] ?? [];
 
   async function toggle(id: string) {
@@ -75,7 +88,7 @@ export default function Routine() {
       <BackHeader to="/indispensables" label="Mes indispensables" />
       <div className="stack-sm">
         <h1 className="h1">Ma routine</h1>
-        <p className="muted" style={{ margin: 0 }}>Construis-la avec Christina, puis coche chaque étape le jour du concours.</p>
+        <p className="muted" style={{ margin: 0 }}>Ta routine du quotidien, et ta routine de concours à cocher le jour J. Construis-les avec Christina.</p>
       </div>
       {!readOnly && (
         <button className={`btn btn-sm ${editing ? "" : "btn-light"}`} style={{ alignSelf: "flex-start" }} onClick={() => setEditing(!editing)}>
@@ -90,11 +103,18 @@ export default function Routine() {
         </div>
       )}
 
-      <div className="segmented" role="group" aria-label="Moment de la routine">
-        {PHASES.map((p) => (
-          <button key={p.key} aria-pressed={phase === p.key} onClick={() => setPhase(p.key)}>{p.label}</button>
-        ))}
+      <div className="segmented" role="group" aria-label="Type de routine">
+        <button aria-pressed={daily} onClick={() => setPhase("quotidien")}>🌱 Au quotidien</button>
+        <button aria-pressed={!daily} onClick={() => daily && setPhase("avant")}>🏆 En concours</button>
       </div>
+      {!daily && (
+        <div className="segmented" role="group" aria-label="Moment du concours">
+          {PHASES.filter((p) => p.key !== "quotidien").map((p) => (
+            <button key={p.key} aria-pressed={phase === p.key} onClick={() => setPhase(p.key)}>{p.label}</button>
+          ))}
+        </div>
+      )}
+      <div className="hint">{info.hint}</div>
 
       {editing ? (
         <div className="stack-sm">
@@ -102,11 +122,12 @@ export default function Routine() {
             <div key={s.id} className="row" style={{ gap: 4 }}>
               <input className="input grow" aria-label={`Étape ${i + 1}`} value={s.text} onChange={(e) => editStep(s.id, e.target.value)} onBlur={() => r && saveSteps(r.steps)} />
               <button className="icon-btn" style={{ width: 38, height: 38 }} aria-label="Monter l'étape" onClick={() => moveStep(i, -1)}>↑</button>
+              <MoveTo current={phase} onMove={(to) => r && saveSteps(moveToPhase(r.steps, phase, s.id, to))} />
               <button className="icon-btn" style={{ width: 38, height: 38 }} aria-label="Supprimer l'étape" onClick={() => delStep(s.id)}><Icon name="close" size={14} /></button>
             </div>
           ))}
           <div className="row">
-            <input className="input grow" aria-label="Nouvelle étape" placeholder="Nouvelle étape (ex. : 3 respirations au paddock)" value={draft}
+            <input className="input grow" aria-label="Nouvelle étape" placeholder={info.ph} value={draft}
               onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addStep())} />
             <button className="icon-btn solid" aria-label="Ajouter l'étape" onClick={addStep}><Icon name="plus" size={18} /></button>
           </div>
@@ -114,6 +135,11 @@ export default function Routine() {
       ) : steps.length === 0 ? (
         <div className="empty">Pas encore d'étape ici. Touche « Modifier ma routine » pour la construire, ou prépare-la avec Christina en séance.</div>
       ) : (
+        daily ? (
+        <div className="stack-sm">
+          {steps.map((s) => <div key={s.id} className="card">{s.text}</div>)}
+        </div>
+        ) : (
         <div className="stack-sm">
           <div className="small muted">{done} sur {steps.length} étapes</div>
           {steps.map((s) => (
@@ -123,9 +149,10 @@ export default function Routine() {
             </label>
           ))}
         </div>
+        )
       )}
 
-      {!readOnly && !editing && r.checked.length > 0 && (
+      {!readOnly && !editing && !daily && r.checked.length > 0 && (
         <button className="btn btn-light btn-sm" style={{ alignSelf: "flex-start" }} onClick={reset}>Tout décocher pour le prochain concours</button>
       )}
 
@@ -147,5 +174,22 @@ export default function Routine() {
         </Celebration>
       )}
     </div>
+  );
+}
+
+// Déplacer une étape vers un autre moment (ex. : du « Avant » vers « Au quotidien »)
+export function moveToPhase(steps: R["steps"], from: Phase, id: string, to: Phase): R["steps"] {
+  const step = (steps[from] ?? []).find((x) => x.id === id);
+  if (!step || from === to) return steps;
+  return { ...steps, [from]: (steps[from] ?? []).filter((x) => x.id !== id), [to]: [...(steps[to] ?? []), step] };
+}
+
+export function MoveTo({ current, onMove }: { current: Phase; onMove: (to: Phase) => void }) {
+  return (
+    <select className="input" style={{ width: 44, padding: "0 4px", height: 38 }} aria-label="Déplacer vers…" value=""
+      onChange={(e) => e.target.value && onMove(e.target.value as Phase)}>
+      <option value="">⇄</option>
+      {PHASES.filter((p) => p.key !== current).map((p) => <option key={p.key} value={p.key}>Déplacer vers : {p.title}</option>)}
+    </select>
   );
 }
