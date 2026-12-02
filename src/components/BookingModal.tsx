@@ -66,7 +66,7 @@ export function BookingModal({ onClose, onBooked, bilan, rider }: {
         ? `Son nom et son e-mail sont déjà remplis. Choisis le créneau : il s'ajoute à ton Calendly et à ses séances.`
         : `${settings.slots_text} Choisis ton créneau ci-dessous.`}</p>
       {err && <div className="error">{err}</div>}
-      <iframe title="Agenda de Christina" src={url.toString()} style={{ width: "100%", height: "70dvh", minHeight: 520, border: 0, borderRadius: 16, background: "#fff" }} />
+      <iframe title="Agenda de réservation" src={url.toString()} style={{ width: "100%", height: "70dvh", minHeight: 520, border: 0, borderRadius: 16, background: "#fff" }} />
     </Modal>
   );
 }
