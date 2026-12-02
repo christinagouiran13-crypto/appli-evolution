@@ -46,6 +46,9 @@ export type Settings = {
   calendly_url: string;
   calendly_bilan_url: string | null;
   team_session_rate: number;
+  team_session_numbers: number[];
+  team_sessions_from: string;
+  team_session_coach: string | null;
   training_url: string;
   response_time_text: string;
   slots_text: string;

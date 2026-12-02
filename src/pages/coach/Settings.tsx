@@ -46,6 +46,17 @@ export default function Settings() {
       <section className="card card-lg stack">
         <h2 className="h2">Liens et textes</h2>
         <div className="field"><label htmlFor="sc">Lien Calendly</label><input id="sc" className="input" value={f.calendly_url} onChange={(e) => setF({ ...f, calendly_url: e.target.value })} /></div>
+        <div className="card-soft stack-sm">
+          <b>Séances confiées à l'équipe</b>
+          <div className="small">À partir de cette date, ces séances Starter 90 (hors juniors) se réservent automatiquement sur l'agenda Calendly de la coach de l'équipe. Avant, tout reste sur ton agenda.</div>
+          <div className="row wrap">
+            <div className="field"><label htmlFor="tn">Séances (numéros)</label>
+              <input id="tn" className="input" style={{ maxWidth: 160 }} value={(f.team_session_numbers ?? [2, 5]).join(", ")}
+                onChange={(e) => setF({ ...f, team_session_numbers: e.target.value.split(/[^0-9]+/).filter(Boolean).map(Number) })} /></div>
+            <div className="field"><label htmlFor="tf">À partir du</label>
+              <input id="tf" className="input" type="date" value={f.team_sessions_from ?? "2027-01-01"} onChange={(e) => setF({ ...f, team_sessions_from: e.target.value })} /></div>
+          </div>
+        </div>
         <div className="field"><label htmlFor="rate">Rémunération d'une séance faite par l'équipe (€)</label>
           <input id="rate" className="input" type="number" min={0} style={{ maxWidth: 140 }} value={f.team_session_rate ?? 40} onChange={(e) => setF({ ...f, team_session_rate: Number(e.target.value) })} /></div>
         <div className="field"><label htmlFor="scb">Lien Calendly du bilan Starter (appel de 15 min, séance 6)</label>

@@ -47,11 +47,11 @@ Deno.serve(async (req) => {
   // Prochaine séance pas encore réservée (ou une nouvelle séance)
   const { data: next } = await db.from("sessions").select("*").eq("rider_id", me.id).eq("done", false)
     .is("booked_at", null).is("scheduled_at", null).order("number", { ascending: true }).limit(1).maybeSingle();
-  // Qui fait la séance : le bilan avec Christina, les autres avec la coach attitrée
-  const { data: rp } = await db.from("profiles").select("assigned_coach").eq("id", me.id).single();
+  // Qui fait la séance : même règle que le lien de réservation (bilan avec Christina,
+  // coach attitrée, ou séances 2 et 5 avec l'équipe à partir de janvier)
   const { data: head } = await db.from("profiles").select("id").eq("role", "coach").eq("team_coach", false).order("created_at").limit(1).single();
-  const isBilan = next?.theme === "Bilan";
-  const coachId = !isBilan && rp?.assigned_coach ? rp.assigned_coach : head?.id ?? null;
+  const { data: teamCoach } = await db.rpc("next_session_coach", { rider: me.id });
+  const coachId = (teamCoach as string | null) ?? head?.id ?? null;
   const fields = { booked_at: new Date().toISOString(), scheduled_at: startTime, calendly_event_uri: eventUri, coach_id: coachId, ...(visio ? { visio_url: visio } : {}) };
   let session;
   if (next) {
