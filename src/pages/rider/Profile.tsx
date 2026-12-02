@@ -151,6 +151,7 @@ export default function Profile() {
         {push === "on" && ([
           ["messages", "Nouveaux messages"],
           ...(isRider ? [["checkin", "Rappel de check-in"], ["competition", "Veille et lendemain de concours"], ["session", "Rappel de séance"]] : []),
+          ...(me.role === "coach" && !me.team_coach ? [["activity", "Quand mes clientes remplissent quelque chose (check-in, objectifs, routine, débrief, feedback, concours)"]] : []),
         ] as [keyof P["notif_prefs"], string][]).map(([k, label]) => (
           <label key={k} className="check">
             <input type="checkbox" checked={prefs[k] !== false} onChange={(e) => { const p = { ...prefs, [k]: e.target.checked }; setPrefs(p); save({ notif_prefs: p }); }} />

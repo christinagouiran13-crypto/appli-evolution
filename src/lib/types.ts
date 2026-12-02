@@ -30,7 +30,7 @@ export type Profile = {
   anchor_word: string | null;
   current_module: string | null;
   modules_done: number;
-  notif_prefs: { messages: boolean; checkin: boolean; competition: boolean; session: boolean };
+  notif_prefs: { messages: boolean; checkin: boolean; competition: boolean; session: boolean; activity?: boolean };
   rescue_text: string | null;
   junior_mission_index: number;
   self_signup: boolean;
@@ -75,7 +75,7 @@ export type Debrief = {
 };
 
 export type RoutineStep = { id: string; text: string };
-export type Phase = "avant" | "pendant" | "apres";
+export type Phase = "quotidien" | "avant" | "pendant" | "apres";
 export type Routine = { rider_id: string; steps: Record<Phase, RoutineStep[]>; checked: string[]; updated_at: string };
 export type RoutineAudio = { id: string; rider_id: string; title: string; path: string };
 
