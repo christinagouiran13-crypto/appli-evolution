@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
         ? `Victoire de ${sender?.first_name ?? ""} 🎉`
         : `Équipe Évolution · ${sender?.first_name ?? ""}`;
       url = "/messages?fil=groupe";
-    } else if (sender?.role === "coach") {
+    } else if (sender?.role === "coach" && m.sender_id !== m.thread_rider_id) {
       const { data } = await db.from("profiles").select("id, notif_prefs").eq("id", m.thread_rider_id);
       recipients = data ?? [];
       title = "Christina";

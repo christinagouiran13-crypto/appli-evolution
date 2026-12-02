@@ -13,7 +13,7 @@ export function UrgentButton({ block }: { block?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (!profile || profile.role !== "rider" || profile.status !== "active") return null;
+  if (!profile || (profile.role !== "rider" && !profile.team_coach) || profile.status !== "active") return null;
 
   async function send() {
     setBusy(true); setErr(null);

@@ -44,8 +44,8 @@ export default function Victories() {
     load();
   }
 
-  const canShare = profile?.role === "rider" && profile.status !== "archived";
-  const isCoach = profile?.role === "coach";
+  const canShare = (profile?.role === "rider" || !!profile?.team_coach) && profile?.status !== "archived";
+  const isCoach = location.pathname.startsWith("/coach");
 
   return (
     <div className={isCoach ? "stack-lg" : "page"} style={isCoach ? { maxWidth: 720 } : undefined}>

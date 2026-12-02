@@ -36,7 +36,7 @@ export default function CoachMessages() {
     const { data: s } = await supabase.auth.getSession();
     const me = s.session?.user.id;
     const [p, m, r] = await Promise.all([
-      supabase.from("profiles").select("*").eq("role", "rider").neq("status", "archived").order("first_name"),
+      supabase.from("profiles").select("*").or("role.eq.rider,team_coach.eq.true").neq("status", "archived").order("first_name"),
       supabase.from("messages").select("*").not("thread_rider_id", "is", null).order("created_at", { ascending: false }).limit(1000),
       supabase.from("read_state").select("thread, last_read_at"),
     ]);
