@@ -448,8 +448,10 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
   const [junior, setJunior] = useState(p.is_junior);
   const [parentOk, setParentOk] = useState(false);
 
+  const [team, setTeam] = useState<{ id: string; first_name: string }[]>([]);
   useEffect(() => {
     supabase.from("deletion_requests").select("id").eq("rider_id", p.id).then(({ data }) => setDeletion((data ?? []).length > 0));
+    supabase.from("profiles").select("id, first_name").eq("role", "coach").eq("team_coach", true).then(({ data }) => setTeam(data ?? []));
   }, [p.id]);
 
   async function save(patch: Partial<Profile>, ok = "Enregistré.") {
@@ -538,6 +540,19 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
         });
         }}>Enregistrer</button>
       </section>
+
+      {team.length > 0 && (
+        <section className="card card-lg stack">
+          <h2 className="h2">Qui fait ses séances ?</h2>
+          <div className="small">Elle réserve ses séances sur l'agenda Calendly de cette coach. Le bilan reste toujours avec toi.</div>
+          <div className="pills">
+            <button className="pill" aria-pressed={!p.assigned_coach} onClick={() => save({ assigned_coach: null }, "Séances avec toi.")}>Moi (Christina)</button>
+            {team.map((c) => (
+              <button key={c.id} className="pill" aria-pressed={p.assigned_coach === c.id} onClick={() => save({ assigned_coach: c.id }, `Séances avec ${c.first_name}.`)}>{c.first_name}</button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="card card-lg stack">
         <h2 className="h2">Connexion</h2>

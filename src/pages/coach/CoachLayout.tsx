@@ -11,10 +11,11 @@ export default function CoachLayout() {
     { to: "/coach/inviter", label: "Inviter une cliente" },
     { to: "/coach/indispensables", label: "Indispensables" },
     { to: "/coach/messages-auto", label: "Messages auto et réponses types" },
+    { to: "/coach/equipe", label: "Équipe" },
     { to: "/coach/reglages", label: "Réglages" },
   ];
   // Coach de l'équipe : tableau de bord et fiches seulement
-  const links = isHead ? all : [all[0], { to: "/", label: "Mon espace cavalière" }, { to: "/coach/profil", label: "Mon profil" }];
+  const links = isHead ? all : [all[0], { to: "/coach/equipe", label: "Mes séances" }, { to: "/", label: "Mon espace cavalière" }, { to: "/coach/profil", label: "Mon profil" }];
   return (
     <div className="coach">
       <CoachPushBanner />

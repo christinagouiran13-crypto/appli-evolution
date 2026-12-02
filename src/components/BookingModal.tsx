@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { callFunction } from "../lib/supabase";
+import { callFunction, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { Modal } from "./Modal";
 import { Celebration } from "./Celebration";
@@ -13,6 +13,12 @@ export function BookingModal({ onClose, onBooked, bilan, rider }: {
   const profile = rider ?? me;
   const [done, setDone] = useState<{ number: number | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const who = rider?.id ?? me?.id;
+  useEffect(() => {
+    if (!who) return;
+    supabase.rpc("booking_url", { rider: who, bilan: !!bilan }).then(({ data }) => setLink((data as string) || settings?.calendly_url || null));
+  }, [who, bilan, settings?.calendly_url]);
 
   useEffect(() => {
     const onMsg = async (e: MessageEvent) => {
@@ -31,8 +37,9 @@ export function BookingModal({ onClose, onBooked, bilan, rider }: {
     return () => window.removeEventListener("message", onMsg);
   }, [onBooked, rider?.id]);
 
-  if (!settings || !profile) return null;
-  const url = new URL(bilan && settings.calendly_bilan_url ? settings.calendly_bilan_url : settings.calendly_url);
+  if (!settings || !profile || !link) return null;
+  let url: URL;
+  try { url = new URL(link); } catch { url = new URL(settings.calendly_url); }
   url.searchParams.set("embed_domain", location.host);
   url.searchParams.set("embed_type", "Inline");
   url.searchParams.set("hide_gdpr_banner", "1");

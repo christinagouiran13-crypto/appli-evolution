@@ -122,6 +122,16 @@ Deno.serve(async (req) => {
     .select("id, first_name, gender, program, program_start, created_at, activated_at, notif_prefs, pause_until, pause_days, is_junior")
     .eq("role", "rider").eq("status", "active").not("activated_at", "is", null);
   // Accompagnement terminé (date de fin dépassée) : plus aucun message automatique
+  // Prénom de la coach qui fait la séance (Christina par défaut)
+  const names = new Map<string, string>();
+  const coachName = async (id: string | null) => {
+    const key = id ?? coach.id;
+    if (!names.has(key)) {
+      const { data } = await db.from("profiles").select("first_name").eq("id", key).maybeSingle();
+      names.set(key, data?.first_name ?? "Christina");
+    }
+    return names.get(key)!;
+  };
   const ended = (r: Rider) =>
     (r.program === "starter90" || r.program === "levelup180") && !!r.program_start &&
     today > addDays(r.program_start, (weeks[r.program] ?? (r.program === "starter90" ? 12 : 26)) * 7 + (r.pause_days ?? 0));
@@ -189,7 +199,7 @@ Deno.serve(async (req) => {
   // 5. Veille de séance (à partir de 18 h)
   if (hour >= 18) {
     const start = new Date(`${tomorrow}T00:00:00Z`);
-    const { data: sessions } = await db.from("sessions").select("id, rider_id, scheduled_at, visio_url")
+    const { data: sessions } = await db.from("sessions").select("id, rider_id, scheduled_at, visio_url, coach_id")
       .eq("done", false)
       .gte("scheduled_at", new Date(start.getTime() - 3 * 3600000).toISOString())
       .lt("scheduled_at", new Date(start.getTime() + 27 * 3600000).toISOString());
@@ -200,7 +210,22 @@ Deno.serve(async (req) => {
       const heure = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })
         .format(new Date(s.scheduled_at)).replace(":", " h ");
       await deliver(ctx, r, "eve_session", "eve_session", s.id, "session", "/", {
-        heure, lien: s.visio_url ? `Lien de la visio : ${s.visio_url}` : "",
+        heure, lien: s.visio_url ? `Lien de la visio : ${s.visio_url}` : "", coach: await coachName(s.coach_id),
+      });
+    }
+  }
+
+  // 5 bis. Une heure avant la séance : rappel avec le lien de la visio
+  {
+    const { data: soon } = await db.from("sessions").select("id, rider_id, scheduled_at, visio_url, coach_id")
+      .eq("done", false)
+      .gte("scheduled_at", new Date(now.getTime() + 30 * 60000).toISOString())
+      .lte("scheduled_at", new Date(now.getTime() + 75 * 60000).toISOString());
+    for (const s of soon ?? []) {
+      const r = byId.get(s.rider_id);
+      if (!r) continue;
+      await deliver(ctx, r, "hour_session", "hour_session", s.id, "session", "/seances", {
+        lien: s.visio_url ? `Lien de la visio : ${s.visio_url}` : "", coach: await coachName(s.coach_id),
       });
     }
   }

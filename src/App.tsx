@@ -29,6 +29,7 @@ import Dashboard from "./pages/coach/Dashboard";
 import ClientDetail from "./pages/coach/ClientDetail";
 import Invite from "./pages/coach/Invite";
 import AutoMessages from "./pages/coach/AutoMessages";
+import TeamSessions from "./pages/coach/TeamSessions";
 import Settings from "./pages/coach/Settings";
 import CoachMessages from "./pages/coach/CoachMessages";
 
@@ -146,6 +147,7 @@ export default function App() {
           <Route path="victoires" element={<Victories />} />
           <Route path="bilan/:id" element={<BilanPage />} />
           <Route path="reglages" element={<Settings />} />
+          <Route path="equipe" element={<TeamSessions />} />
           <Route path="profil" element={<Profile />} />
         </Route>
       </Route>

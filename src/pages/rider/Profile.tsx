@@ -79,6 +79,7 @@ export default function Profile() {
   }
 
   const isRider = me.role === "rider" || me.team_coach;
+  const [cal, setCal] = useState(me.calendly_url ?? "");
 
   return (
     <div className="page">
@@ -94,6 +95,19 @@ export default function Profile() {
         </div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (file) changePhoto(file); e.target.value = ""; }} />
       </div>
+
+      {me.role === "coach" && me.team_coach && (
+        <section className="card stack-sm">
+          <h2 className="h2">Mon agenda Calendly</h2>
+          <div className="small">Les cavalières que tu suis réservent leurs séances sur ce lien. Elles reçoivent automatiquement la confirmation avec le lien de la visio, un rappel la veille et 1 heure avant.</div>
+          <input className="input" aria-label="Mon lien Calendly" placeholder="https://calendly.com/ton-nom/seance" value={cal}
+            onChange={(e) => setCal(e.target.value)} onBlur={() => {
+              const v = cal.trim();
+              if (v && !/^https:\/\/calendly\.com\/\S+$/.test(v)) { setErr("Le lien doit commencer par https://calendly.com/"); return; }
+              save({ calendly_url: v || null });
+            }} />
+        </section>
+      )}
 
       <section className="stack">
         <div className="field"><label htmlFor="fn">Prénom</label>
