@@ -15,15 +15,18 @@ export function useTraining(p: Profile | null, settings: Settings | null) {
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    if (!p?.program) { setLoaded(true); return; }
+    // Coach de l'équipe : elle a fini ses programmes, ses modules restent accessibles
+    const program = p?.program ?? (p?.team_coach ? "starter90" : null);
+    if (!p || !program) { setLoaded(true); return; }
     const [m, d] = await Promise.all([
-      supabase.from("training_modules").select("*").eq("program", p.program).order("position"),
+      supabase.from("training_modules").select("*").eq("program", program).order("position"),
       supabase.from("training_progress").select("module_id").eq("rider_id", p.id),
     ]);
     setModules((m.data as TrainingModule[]) ?? []);
-    setDone(new Set((d.data ?? []).map((x) => x.module_id as string)));
+    const mods = (m.data as TrainingModule[]) ?? [];
+    setDone(new Set(p.team_coach ? mods.map((x) => x.id) : (d.data ?? []).map((x) => x.module_id as string)));
     setLoaded(true);
-  }, [p?.id, p?.program]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p?.id, p?.program, p?.team_coach]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
 

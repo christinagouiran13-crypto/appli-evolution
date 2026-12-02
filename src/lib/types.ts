@@ -14,6 +14,8 @@ export type Profile = {
   status: Status;
   is_junior: boolean;
   team_coach: boolean;
+  calendly_url: string | null;
+  assigned_coach: string | null;
   parent_name: string | null;
   parent_email: string | null;
   parent_consent_at: string | null;
@@ -43,6 +45,7 @@ export type Settings = {
   app_url: string;
   calendly_url: string;
   calendly_bilan_url: string | null;
+  team_session_rate: number;
   training_url: string;
   response_time_text: string;
   slots_text: string;

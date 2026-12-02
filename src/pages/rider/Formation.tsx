@@ -13,7 +13,7 @@ export default function Formation() {
   const { modules, done, loaded, reload, current, week } = useTraining(me, settings);
   const [open, setOpen] = useState<string | null>(null);
   const [cele, setCele] = useState<string | null>(null);
-  const active = me.status === "active";
+  const active = me.status === "active" && !me.team_coach;
 
   const openUrl = (m: TrainingModule) => m.url || settings?.training_url || "";
 
@@ -34,7 +34,8 @@ export default function Formation() {
       <BackHeader />
       <div className="stack-sm">
         <h1 className="h1">Ma formation</h1>
-        {modules.length > 0 && (
+        {me.team_coach && <div className="small">Tu as terminé Starter 90 et Level Up 🎉 Tes modules restent accessibles quand tu veux.</div>}
+        {modules.length > 0 && !me.team_coach && (
           <>
             <div className="muted small">{done.size} module{done.size > 1 ? "s" : ""} terminé{done.size > 1 ? "s" : ""} sur {modules.length}</div>
             <div className="progress"><div style={{ width: `${Math.round((done.size / modules.length) * 100)}%` }} /></div>
@@ -91,7 +92,7 @@ export default function Formation() {
           </div>
         </>
       )}
-      <Parcours progressLabel={modules.length ? `${done.size} module${done.size > 1 ? "s" : ""} terminé${done.size > 1 ? "s" : ""} sur ${modules.length}` : undefined} />
+      {!me.team_coach && <Parcours progressLabel={modules.length ? `${done.size} module${done.size > 1 ? "s" : ""} terminé${done.size > 1 ? "s" : ""} sur ${modules.length}` : undefined} />}
 
       {cele && (
         <Celebration title="Module validé !" onClose={() => setCele(null)}>

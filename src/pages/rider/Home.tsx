@@ -33,8 +33,8 @@ export default function Home() {
       const today = todayISO();
       const week = currentWeek();
       const [comps, past, checkins, goals, msg, sess] = await Promise.all([
-        supabase.from("competitions").select("*").gte("date", today).order("date").limit(1),
-        supabase.from("competitions").select("*, debriefs(id)").lt("date", today).gte("date", addDays(today, -10)).order("date", { ascending: false }),
+        supabase.from("competitions").select("*").eq("rider_id", me.id).gte("date", today).order("date").limit(1),
+        supabase.from("competitions").select("*, debriefs(id)").eq("rider_id", me.id).lt("date", today).gte("date", addDays(today, -10)).order("date", { ascending: false }),
         supabase.from("checkins").select("week_start").eq("rider_id", me.id).order("week_start", { ascending: false }).limit(60),
         supabase.from("weekly_goals").select("id, goals").eq("rider_id", me.id).eq("week_start", week).maybeSingle(),
         supabase.from("messages").select("*").eq("thread_rider_id", me.id).neq("sender_id", me.id).order("created_at", { ascending: false }).limit(1),
@@ -56,7 +56,7 @@ export default function Home() {
 
   const prog = programProgress(me, settings);
   // Bilan disponible dans les 2 dernières semaines du programme, et après
-  const bilanReady = !me.is_junior && (me.status === "alumni" || (!!prog && todayISO() >= addDays(prog.end, -14)));
+  const bilanReady = !me.is_junior && (me.status === "alumni" || me.team_coach || (!!prog && todayISO() >= addDays(prog.end, -14)));
   const streak = d ? computeStreak(d.weeks) : null;
 
   return (
