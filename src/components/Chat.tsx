@@ -85,7 +85,8 @@ type Props = {
 
 export function Chat({ thread, readOnly, readOnlyText, header, className }: Props) {
   const { profile: me } = useAuth();
-  const isCoach = me?.role === "coach";
+  // Outils de coach (réponses types, épingler…) : Christina uniquement
+  const isCoach = me?.role === "coach" && !me.team_coach;
   const [msgs, setMsgs] = useState<Message[]>([]);
   const [dir, setDir] = useState<Map<string, Member>>(new Map());
   const [loading, setLoading] = useState(true);

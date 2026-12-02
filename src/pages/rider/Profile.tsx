@@ -78,7 +78,7 @@ export default function Profile() {
     if (!error) setDeletion(true);
   }
 
-  const isRider = me.role === "rider";
+  const isRider = me.role === "rider" || me.team_coach;
 
   return (
     <div className="page">

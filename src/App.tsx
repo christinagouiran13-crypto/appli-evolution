@@ -1,4 +1,4 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./lib/auth";
 import { useUnread } from "./lib/unread";
 import { TabBar } from "./components/TabBar";
@@ -41,10 +41,16 @@ function RiderShell() {
   const { profile } = useAuth();
   const unread = useUnread();
   const loc = useLocation();
-  if (profile?.role === "coach") return <Navigate to="/coach" replace />;
+  if (profile?.role === "coach" && !profile.team_coach) return <Navigate to="/coach" replace />;
   const isChat = loc.pathname === "/messages";
   return (
     <div className={isChat ? undefined : "app"}>
+      {profile?.team_coach && !isChat && (
+        <div className="row-between" style={{ background: "var(--vert)", color: "#fff", padding: "8px 16px", borderRadius: 12, margin: "8px 0" }}>
+          <span className="small">Ton espace cavalière</span>
+          <Link to="/coach" className="small bold" style={{ color: "#fff" }}>Espace coach →</Link>
+        </div>
+      )}
       <Outlet />
       <TabBar unread={isChat ? 0 : unread.group + unread.coach} />
     </div>
