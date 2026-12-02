@@ -100,6 +100,7 @@ export function SessionReportBox({ s, report, authorName, onSaved }: {
         </>
       )}
       {kind === "plan" && field("action_plan", "Le plan d'action mis en place avec elle", 6, "Étape par étape…")}
+      {kind === "plan" && <div className="hint">👉 Avant de raccrocher, réserve son bilan avec Christina avec elle : bouton « Réserver son bilan » en haut de cet onglet, une fois ce compte rendu envoyé.</div>}
       {kind === "autre" && (
         <>
           {field("liked", "Ce qu'elle a aimé")}
