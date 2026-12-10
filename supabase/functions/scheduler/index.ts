@@ -89,7 +89,7 @@ async function deliver(
     thread_rider_id: rider.id, sender_id: ctx.coachId, kind: "auto", body: text,
   });
   if (rider.notif_prefs?.[pref] !== false) {
-    await sendPush(ctx.db, [rider.id], { title: "Christina", body: truncate(text), url, tag: code });
+    await sendPush(ctx.db, [rider.id], { title: "Christina", body: truncate(text), url });
   }
   ctx.sent.push(`${code}:${rider.first_name}`);
   if (nudge) ctx.hold.add(rider.id);

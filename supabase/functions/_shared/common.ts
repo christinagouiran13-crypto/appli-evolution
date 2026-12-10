@@ -63,7 +63,12 @@ export type PushPayload = { title: string; body: string; url?: string; tag?: str
 // Envoie une notification à un ou plusieurs comptes. Les abonnements
 // expirés sont supprimés.
 export async function sendPush(db: SupabaseClient, userIds: string[], payload: PushPayload) {
-  if (userIds.length === 0) return 0;
+  return (await sendPushDetailed(db, userIds, payload)).sent;
+}
+
+// Même chose, avec le nombre d'appareils et les erreurs (test lancé par la coach)
+export async function sendPushDetailed(db: SupabaseClient, userIds: string[], payload: PushPayload) {
+  if (userIds.length === 0) return { devices: 0, sent: 0, errors: [] as string[] };
   const cfg = await getConfig(db);
   webpush.setVapidDetails(cfg.vapid_subject, cfg.vapid_public!, cfg.vapid_private!);
   const { data: subs } = await db.from("push_subscriptions").select("*").in("user_id", userIds);
@@ -74,24 +79,35 @@ export async function sendPush(db: SupabaseClient, userIds: string[], payload: P
     badges.set(uid, typeof data === "number" ? data : 0);
   }));
   let sent = 0;
+  const errors: string[] = [];
   await Promise.all((subs ?? []).map(async (s) => {
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         JSON.stringify({ ...payload, badge: badges.get(s.user_id) ?? payload.badge }),
-        { TTL: 60 * 60 * 24 },
+        // « high » : livrée tout de suite, même téléphone en veille (sinon Android peut la retarder des heures)
+        { TTL: 60 * 60 * 24, urgency: "high" },
       );
       sent++;
+      await db.from("push_subscriptions").update({ last_ok_at: new Date().toISOString(), fails: 0 }).eq("endpoint", s.endpoint);
     } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
+      const err = e as { statusCode?: number; body?: string; message?: string };
+      const code = err.statusCode;
       if (code === 404 || code === 410) {
-        await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
+        // Le téléphone a abandonné cet abonnement : il se réinscrira à la prochaine ouverture de l'appli
+        await db.rpc("mark_push_dead", { p_endpoint: s.endpoint });
+        errors.push("expired");
       } else {
-        console.error("push error", code, (e as Error).message);
+        const detail = `${code ?? ""} ${(err.body ?? err.message ?? "").toString().slice(0, 200)}`.trim();
+        console.error("push error", detail);
+        errors.push(detail);
+        await db.from("push_subscriptions").update({
+          last_error: detail, last_error_at: new Date().toISOString(), fails: (s.fails ?? 0) + 1,
+        }).eq("endpoint", s.endpoint);
       }
     }
   }));
-  return sent;
+  return { devices: (subs ?? []).length, sent, errors };
 }
 
 export function truncate(s: string, n = 120) {

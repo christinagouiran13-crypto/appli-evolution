@@ -1,7 +1,7 @@
 // Notifications push.
 // - { type: "vapid" } : renvoie la clé publique (utilisée par l'appli pour s'abonner)
 // - { type: "message", message_id } : appelé par la base à chaque nouveau message
-import { adminClient, checkInternal, cors, getConfig, json, sendPush, truncate } from "../_shared/common.ts";
+import { adminClient, checkInternal, cors, getConfig, json, sendPush, sendPushDetailed, truncate } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -21,6 +21,19 @@ Deno.serve(async (req) => {
     const { count } = await db.from("push_subscriptions").select("endpoint", { count: "exact", head: true }).eq("user_id", u.user.id);
     const sent = await sendPush(db, [u.user.id], { title: "Évolution", body: "Test réussi : tu recevras bien les notifications sur cet appareil.", url: "/" });
     return json({ devices: count ?? 0, sent });
+  }
+
+  // Christina envoie une notification de test à une cliente (fiche cliente)
+  if (body.type === "coach_test") {
+    const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(token);
+    if (!u?.user) return json({ error: "Connexion requise." }, 401);
+    const { data: me } = await db.from("profiles").select("role, team_coach").eq("id", u.user.id).single();
+    if (me?.role !== "coach" || me.team_coach) return json({ error: "Réservé à Christina." }, 403);
+    const r = await sendPushDetailed(db, [body.rider_id], {
+      title: "Évolution", body: "Petit test de Christina : si tu vois ce message, tes notifications marchent 👍", url: "/",
+    });
+    return json(r);
   }
 
   if (!(await checkInternal(req, db))) return json({ error: "forbidden" }, 403);
@@ -72,7 +85,7 @@ Deno.serve(async (req) => {
     const ids = recipients.filter((r) => urgent || r.notif_prefs?.messages !== false).map((r) => r.id);
     const sent = await sendPush(db, ids, {
       title, body: urgent && !m.body ? "A besoin de toi rapidement." : preview, url,
-      tag: urgent ? `urgent-${m.id}` : `msg-${m.thread_rider_id ?? "groupe"}`, urgent,
+      urgent,
     });
     return json({ sent });
   }

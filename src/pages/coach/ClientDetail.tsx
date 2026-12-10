@@ -714,13 +714,44 @@ function PauseCard({ p, onSaved }: { p: Profile; onSaved: () => void }) {
 }
 
 // Notifications : est-ce que cette cliente les reçoit sur au moins un téléphone ?
+type Dev = { user_id: string; devices: number; last_seen: string; last_ok: string | null; last_error: string | null; last_error_at: string | null; failing: number };
 function PushStatus({ id }: { id: string }) {
-  const [d, setD] = useState<{ devices: number; last_seen: string } | null | undefined>(undefined);
-  useEffect(() => {
-    supabase.rpc("push_devices").then(({ data }) => setD(((data ?? []) as { user_id: string; devices: number; last_seen: string }[]).find((x) => x.user_id === id) ?? null));
+  const { isHead } = useMe();
+  const [d, setD] = useState<Dev | null | undefined>(undefined);
+  const [test, setTest] = useState<string | null>(null);
+  const load = useCallback(() => {
+    supabase.rpc("push_devices").then(({ data }) => setD(((data ?? []) as Dev[]).find((x) => x.user_id === id) ?? null));
   }, [id]);
+  useEffect(load, [load]);
+
+  async function sendTest() {
+    setTest("Envoi en cours…");
+    try {
+      const r = await callFunction<{ devices: number; sent: number; errors: string[] }>("push", { type: "coach_test", rider_id: id });
+      if (r.devices === 0) setTest("Aucun téléphone enregistré : elle doit ouvrir l'appli par l'icône Évolution, puis Profil → « Activer sur ce téléphone ».");
+      else if (r.sent > 0) setTest(`✅ Envoyée${r.sent > 1 ? ` sur ${r.sent} appareils` : ""} : Apple / Google l'a acceptée. Si elle ne la voit pas, c'est un réglage de son téléphone (Réglages → Notifications → Évolution, et mode Concentration).`);
+      else if (r.errors.every((e) => e === "expired")) setTest("❌ Son téléphone a abandonné l'abonnement. Il se réparera tout seul à sa prochaine ouverture de l'appli (par l'icône Évolution). Refais le test ensuite.");
+      else setTest(`❌ Refusée par son téléphone (${r.errors[0]}). Demande-lui : Profil → « Désactiver », puis « Activer sur ce téléphone ».`);
+    } catch (e) { setTest((e as Error).message); }
+    load();
+  }
+
   if (d === undefined) return null;
-  return d
-    ? <div className="tiny" style={{ color: "var(--vert)" }}>🔔 Notifications actives{d.devices > 1 ? ` sur ${d.devices} appareils` : ""} · appli ouverte {relativeDay(d.last_seen)}</div>
-    : <div className="tiny" style={{ color: "var(--rose-texte)" }}>🔕 Ne reçoit pas les notifications : demande-lui d'aller dans son Profil, puis « Activer sur ce téléphone ».</div>;
+  const broken = d && d.failing >= d.devices;
+  return (
+    <div className="stack-sm" style={{ gap: 4 }}>
+      {!d ? (
+        <div className="tiny" style={{ color: "var(--rose-texte)" }}>🔕 Ne reçoit pas les notifications : demande-lui d'ouvrir l'appli par l'icône Évolution, puis Profil → « Activer sur ce téléphone ».</div>
+      ) : broken ? (
+        <div className="tiny" style={{ color: "var(--rose-texte)" }}>⚠️ Notifications en panne : le dernier envoi a été refusé{d.last_error_at ? ` (${relativeDay(d.last_error_at)})` : ""}. Demande-lui : Profil → « Désactiver », puis « Activer sur ce téléphone ».</div>
+      ) : (
+        <div className="tiny" style={{ color: "var(--vert)" }}>
+          🔔 Notifications actives{d.devices > 1 ? ` sur ${d.devices} appareils` : ""} · appli ouverte {relativeDay(d.last_seen)}
+          {d.last_ok ? ` · dernière notification reçue par son téléphone ${relativeDay(d.last_ok)}` : ""}
+        </div>
+      )}
+      {isHead && <button className="btn btn-sm btn-ghost" style={{ alignSelf: "flex-start", padding: "2px 8px" }} onClick={sendTest}>🔔 Lui envoyer une notification test</button>}
+      {test && <div className="tiny">{test}</div>}
+    </div>
+  );
 }
