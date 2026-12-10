@@ -47,7 +47,8 @@ export default function Dashboard() {
   const [filter, setFilter] = useState<Filter>("all");
   const [devices, setDevices] = useState<Set<string> | null>(null);
   useEffect(() => {
-    supabase.rpc("push_devices").then(({ data }) => setDevices(new Set(((data ?? []) as { user_id: string }[]).map((d) => d.user_id))));
+    supabase.rpc("push_devices").then(({ data }) => setDevices(new Set(((data ?? []) as { user_id: string; devices: number; failing: number }[])
+      .filter((d) => d.failing < d.devices).map((d) => d.user_id))));
   }, []);
 
   async function dismiss(a: Alert) {
@@ -171,7 +172,7 @@ function Row({ r, onOpen, settings, noPush }: { r: ClientRow; onOpen: () => void
           <div><Link to={`/coach/cliente/${r.id}`} className="bold" style={{ color: "inherit", textDecoration: "none" }} onClick={(e) => e.stopPropagation()}>{r.first_name} {r.last_name}</Link>
             {r.alerts.length > 0 && <div className="tiny" style={{ color: "var(--rose-texte)" }}>{r.alerts.map((a) => ALERT_LABEL[a.kind]).join(" · ")}</div>}
             {!r.activated_at && <div className="tiny muted">Invitation pas encore ouverte</div>}
-            {noPush && <div className="tiny muted">🔕 Notifications pas activées</div>}
+            {noPush && <div className="tiny muted">🔕 Ne reçoit pas les notifications</div>}
             {r.pause_until && r.pause_until >= todayISO() && <div className="tiny" style={{ color: "var(--vert)" }}>⏸️ En pause jusqu'au {fmtShort(r.pause_until)}</div>}
           </div></div>
       </td>

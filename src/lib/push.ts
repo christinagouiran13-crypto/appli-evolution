@@ -37,12 +37,14 @@ function sameKey(sub: PushSubscription, publicKey: string) {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+// Renvoie false si le serveur sait que cet abonnement ne marche plus
 async function saveSubscription(sub: PushSubscription) {
   const j = sub.toJSON();
-  const { error } = await supabase.rpc("save_push_subscription", {
+  const { data, error } = await supabase.rpc("save_push_subscription", {
     p_endpoint: j.endpoint!, p_p256dh: j.keys!.p256dh, p_auth: j.keys!.auth,
   });
   if (error) throw error;
+  return data !== false;
 }
 
 async function subscribe(reg: ServiceWorkerRegistration, fresh: boolean) {
@@ -53,8 +55,14 @@ async function subscribe(reg: ServiceWorkerRegistration, fresh: boolean) {
     await sub.unsubscribe().catch(() => undefined);
     sub = null;
   }
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(publicKey) });
-  await saveSubscription(sub);
+  const key = urlB64ToUint8Array(publicKey);
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  if (!(await saveSubscription(sub))) {
+    // Abonnement abandonné par Apple / Google : on en crée un neuf
+    await sub.unsubscribe().catch(() => undefined);
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await saveSubscription(sub);
+  }
 }
 
 // Active les notifications sur cet appareil (à appeler après un clic).
