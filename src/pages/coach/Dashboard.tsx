@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
-import { fmtShort, programProgress, relativeDay, todayISO } from "../../lib/dates";
+import { currentWeek, fmtShort, programProgress, relativeDay, todayISO } from "../../lib/dates";
 import { useMe } from "../../lib/auth";
 import { ALERT_LABEL, programLabel } from "../../lib/text";
 import type { Alert } from "../../lib/types";
@@ -45,6 +45,8 @@ export default function Dashboard() {
   const nav = useNavigate();
   const { rows, alerts, loading, reload, kpis, weekend } = useCoachData();
   const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState<Panel | null>(null);
+  const toggle = (k: Panel) => setOpen((o) => (o === k ? null : k));
   const [devices, setDevices] = useState<Set<string> | null>(null);
   useEffect(() => {
     supabase.rpc("push_devices").then(({ data }) => setDevices(new Set(((data ?? []) as { user_id: string; devices: number; failing: number }[])
@@ -79,11 +81,65 @@ export default function Dashboard() {
       </div>
 
       <div className="kpis">
-        <Kpi label="Clientes actives" value={kpis.active} note="Tous programmes confondus" />
-        <Kpi label="Check-ins reçus" value={`${kpis.checkins} / ${kpis.active}`} note="Cette semaine" />
-        <Kpi label="Concours ce week-end" value={kpis.weekend} note={`Du ${fmtShort(weekend.from)} au ${fmtShort(weekend.to)}`} />
-        <Kpi label="À traiter" value={kpis.todo} note={kpis.todo ? "Détail ci-dessous" : "Tout va bien"} />
+        <Kpi label="Clientes actives" value={kpis.active} note="Tous programmes confondus" open={open === "active"} onClick={() => toggle("active")} />
+        <Kpi label="Check-ins reçus" value={`${kpis.checkins} / ${kpis.active}`} note="Cette semaine" open={open === "checkins"} onClick={() => toggle("checkins")} />
+        <Kpi label="Concours ce week-end" value={kpis.weekend} note={`Du ${fmtShort(weekend.from)} au ${fmtShort(weekend.to)}`} open={open === "weekend"} onClick={() => toggle("weekend")} />
+        <Kpi label="À traiter" value={kpis.todo} note={kpis.todo ? "Détail ci-dessous" : "Tout va bien"}
+          onClick={() => document.getElementById("a-traiter")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
       </div>
+
+      {open && (() => {
+        const active = rows.filter((r) => r.status === "active");
+        const wk = currentWeek();
+        const go = (id: string, tab = "suivi") => nav(`/coach/cliente/${id}?onglet=${tab}`);
+        const close = <button className="btn btn-sm btn-ghost" onClick={() => setOpen(null)}>Fermer ✕</button>;
+        if (open === "checkins") {
+          const done = active.filter((r) => r.lastCheckin?.week_start === wk);
+          const missing = active.filter((r) => r.lastCheckin?.week_start !== wk);
+          return (
+            <section className="card card-lg stack">
+              <div className="row-between"><h2 className="h2" style={{ fontSize: 20 }}>Check-ins de la semaine</h2>{close}</div>
+              <div className="stack-sm">
+                <b className="small">✅ Ont fait leur check-in ({done.length})</b>
+                {done.length === 0 && <div className="small muted">Personne pour l'instant.</div>}
+                {done.map((r) => (
+                  <Person key={r.id} r={r} onClick={() => go(r.id)}
+                    detail={r.lastCheckin ? `Confiance ${r.lastCheckin.confidence}/10 · stress ${r.lastCheckin.stress}/10` : ""} />
+                ))}
+              </div>
+              <div className="stack-sm">
+                <b className="small">⏳ Pas encore ({missing.length})</b>
+                {missing.length === 0 && <div className="small muted">Tout le monde l'a fait 🎉</div>}
+                {missing.map((r) => (
+                  <Person key={r.id} r={r} onClick={() => (isHead ? nav(`/coach/messages?onglet=prive&cliente=${r.id}`) : go(r.id))}
+                    detail={r.lastCheckin ? `Dernier check-in ${relativeDay(r.lastCheckin.created_at)}` : "Aucun check-in"} action={isHead ? "Lui écrire" : undefined} />
+                ))}
+              </div>
+            </section>
+          );
+        }
+        if (open === "weekend") {
+          const list = active.filter((r) => r.nextComp && r.nextComp.date >= weekend.from && r.nextComp.date <= weekend.to)
+            .sort((a, b) => a.nextComp!.date.localeCompare(b.nextComp!.date));
+          return (
+            <section className="card card-lg stack">
+              <div className="row-between"><h2 className="h2" style={{ fontSize: 20 }}>En concours ce week-end</h2>{close}</div>
+              {list.length === 0 && <div className="small muted">Aucune cliente en concours ce week-end.</div>}
+              {list.map((r) => {
+                const c = r.nextComp!;
+                return <Person key={r.id} r={r} onClick={() => go(r.id)}
+                  detail={`${fmtDay(c.date)} · ${[c.event, c.height, c.location].filter(Boolean).join(" · ")}`} />;
+              })}
+            </section>
+          );
+        }
+        return (
+          <section className="card card-lg stack">
+            <div className="row-between"><h2 className="h2" style={{ fontSize: 20 }}>Clientes actives ({active.length})</h2>{close}</div>
+            {active.map((r) => <Person key={r.id} r={r} onClick={() => go(r.id)} detail={r.program ? programLabel(r) : ""} />)}
+          </section>
+        );
+      })()}
 
       {reports.length > 0 && (
         <section className="stack">
@@ -104,7 +160,7 @@ export default function Dashboard() {
         </section>
       )}
 
-      {isHead && <section className="stack">
+      {isHead && <section className="stack" id="a-traiter" style={{ scrollMarginTop: 80 }}>
         <h2 className="h2" style={{ fontSize: 20 }}>À traiter en priorité</h2>
         {alerts.length === 0 && <div className="empty">Rien à traiter : toutes tes clientes vont bien. Profite !</div>}
         <div className="cards">
@@ -158,8 +214,37 @@ export default function Dashboard() {
   );
 }
 
-function Kpi({ label, value, note }: { label: string; value: number | string; note: string }) {
-  return <div className="kpi"><div className="small muted" style={{ fontWeight: 500 }}>{label}</div><div className="v">{value}</div><div className="small muted">{note}</div></div>;
+type Panel = "active" | "checkins" | "weekend";
+
+// Case chiffrée du haut : on touche pour voir qui est derrière le chiffre
+function Kpi({ label, value, note, open, onClick }: { label: string; value: number | string; note: string; open?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="kpi kpi-btn" aria-expanded={open} onClick={onClick}>
+      <div className="small muted" style={{ fontWeight: 500 }}>{label}</div>
+      <div className="v">{value}</div>
+      <div className="small muted">{note}</div>
+      <div className="tiny kpi-see">{open ? "Masquer ▲" : "Voir qui ▼"}</div>
+    </button>
+  );
+}
+
+function Person({ r, detail, onClick, action = "Voir sa fiche" }: { r: ClientRow; detail: string; onClick: () => void; action?: string }) {
+  return (
+    <button type="button" className="person-row" onClick={onClick}>
+      <Avatar path={r.avatar_path} name={r.first_name} size={32} />
+      <span className="grow" style={{ textAlign: "left" }}>
+        <span className="bold">{r.first_name} {r.last_name}</span>
+        {detail && <span className="tiny muted" style={{ display: "block" }}>{detail}</span>}
+      </span>
+      <span className="tiny" style={{ color: "var(--vert-fonce)", whiteSpace: "nowrap" }}>{action} ›</span>
+    </button>
+  );
+}
+
+function fmtDay(iso: string) {
+  const d = new Date(iso + "T12:00:00");
+  const s = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function Row({ r, onOpen, settings, noPush }: { r: ClientRow; onOpen: () => void; settings: ReturnType<typeof useMe>["settings"]; noPush?: boolean }) {
