@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { currentPushState, enablePush, isIOS, isStandalone } from "../lib/push";
+import { currentPushState, enablePush, isIOS, isStandalone, reportPushEnv } from "../lib/push";
 import { Icon } from "./Icon";
 import { useAuth } from "../lib/auth";
 import { g } from "../lib/text";
@@ -72,7 +72,8 @@ export function InstallHint() {
         {error && <div className="error">{error}</div>}
         <div className="row">
           <button className="btn btn-sm" onClick={async () => {
-            try { await enablePush(); setPush("on"); setClosed(true); } catch (e) { setError((e as Error).message); }
+            try { await enablePush(); setPush("on"); setClosed(true); if (profile) reportPushEnv(profile.id, "on"); }
+            catch (e) { setError((e as Error).message); if (profile) reportPushEnv(profile.id, await currentPushState().catch(() => "off"), (e as Error).message); }
           }}>Activer</button>
           <button className="btn btn-ghost btn-sm" onClick={() => { hide("hint-push"); setClosed(true); }}>Plus tard</button>
         </div>

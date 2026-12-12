@@ -20,6 +20,7 @@ export function AudioPlayer({ src, compact }: { src: string; compact?: boolean }
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [speed, setSpeed] = useState(readSpeed);
+  const [failed, setFailed] = useState(false);
 
   // La vitesse choisie s'applique à tous les lecteurs ouverts
   useEffect(() => {
@@ -42,7 +43,7 @@ export function AudioPlayer({ src, compact }: { src: string; compact?: boolean }
       // Un seul audio à la fois
       document.querySelectorAll("audio").forEach((x) => { if (x !== a) x.pause(); });
       a.playbackRate = speed;
-      await a.play().catch(() => undefined);
+      await a.play().catch((e: Error) => { if (e?.name === "NotSupportedError") setFailed(true); });
     } else a.pause();
   };
 
@@ -52,6 +53,14 @@ export function AudioPlayer({ src, compact }: { src: string; compact?: boolean }
     try { localStorage.setItem(KEY, String(s)); } catch { /* rien */ }
     window.dispatchEvent(new CustomEvent("evolution-audio-speed", { detail: s }));
   };
+
+  if (failed) {
+    return (
+      <div className="small muted" style={{ padding: "4px 0" }}>
+        🔇 Ce vocal ne se lit pas sur ce téléphone. <a href={src} target="_blank" rel="noreferrer">L'ouvrir à part</a>
+      </div>
+    );
+  }
 
   return (
     <div className="audio-player" style={compact ? undefined : { width: "100%" }}>
@@ -65,6 +74,7 @@ export function AudioPlayer({ src, compact }: { src: string; compact?: boolean }
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); e.currentTarget.playbackRate = speed; }}
         onDurationChange={(e) => setDur(e.currentTarget.duration)}
+        onError={() => setFailed(true)}
       />
       <button type="button" className="ap-play" onClick={toggle} aria-label={playing ? "Pause" : "Écouter"}>
         {playing
