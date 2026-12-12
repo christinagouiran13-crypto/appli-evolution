@@ -352,8 +352,12 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
   }
 
   async function remove(m: Message) {
-    if (!confirm("Supprimer ce message ?")) return;
-    await supabase.from("messages").delete().eq("id", m.id);
+    if (!confirm(m.image_path ? "Supprimer cette photo pour tout le monde ?" : "Supprimer ce message ?")) return;
+    const { error: delErr } = await supabase.from("messages").delete().eq("id", m.id);
+    if (delErr) { setError("Pas supprimé : " + delErr.message); return; }
+    // Le fichier (photo, vidéo, vocal) est effacé aussi
+    const files = [m.image_path, m.video_path, m.audio_path].filter(Boolean) as string[];
+    if (files.length) await supabase.storage.from("chat").remove(files).catch(() => undefined);
     setMsgs((prev) => prev.filter((x) => x.id !== m.id));
     setSelected(null);
   }
@@ -420,6 +424,9 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
                   </div>
                 )}
                 <div className="when">
+                  {canAct && (m.image_path || m.video_path) && (
+                    <button type="button" className="when-more" aria-label="Options du message (supprimer…)" onClick={() => setSelected(selected === m.id ? null : m.id)}>⋯ Options</button>
+                  )}
                   {fmtTime(m.created_at)}
                   {isCoach && m.kind === "auto" && " · message automatique"}
                   {m.pinned && " · épinglé"}
