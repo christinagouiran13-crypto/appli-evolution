@@ -10,6 +10,43 @@ export function isIOS() {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
+// « iPhone iOS 17.2 », « Android 14 »… (pour comprendre ce qui bloque)
+export function deviceLabel() {
+  const ua = navigator.userAgent;
+  const ios = ua.match(/OS (\d+)[._](\d+)/);
+  if (isIOS()) return `iPhone iOS ${ios ? `${ios[1]}.${ios[2]}` : "?"}`;
+  const and = ua.match(/Android (\d+(?:\.\d+)?)/);
+  if (and) return `Android ${and[1]}`;
+  return /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Autre";
+}
+
+// Les notifications n'existent sur iPhone qu'à partir d'iOS 16.4
+export function iosTooOld() {
+  const m = navigator.userAgent.match(/OS (\d+)[._](\d+)/);
+  if (!isIOS() || !m) return false;
+  const v = Number(m[1]) + Number(m[2]) / 100;
+  return v < 16.04;
+}
+
+// Garde une trace de l'état des notifications de ce téléphone (lu par Christina)
+export async function reportPushEnv(userId: string, state: string, error: string | null = null) {
+  try {
+    await supabase.from("push_env").upsert({
+      user_id: userId, state, device: deviceLabel(), standalone: isStandalone(), error, updated_at: new Date().toISOString(),
+    });
+  } catch { /* rien */ }
+}
+
+// navigator.serviceWorker.ready peut attendre indéfiniment : on abandonne au bout de 10 s
+async function swReady() {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, rej) => setTimeout(() => rej(new Error(
+      "L'appli n'est pas encore prête sur ce téléphone. Ferme-la complètement (balaie-la vers le haut), rouvre-la par l'icône Évolution, puis réessaie.",
+    )), 10000)),
+  ]);
+}
+
 export function pushSupported() {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
@@ -68,10 +105,14 @@ async function subscribe(reg: ServiceWorkerRegistration, fresh: boolean) {
 // Active les notifications sur cet appareil (à appeler après un clic).
 // Repart toujours d'un abonnement neuf : répare les abonnements devenus muets.
 export async function enablePush() {
-  if (!pushSupported()) throw new Error("Les notifications ne sont pas disponibles sur ce navigateur.");
+  if (!pushSupported()) {
+    throw new Error(isIOS() && !isStandalone()
+      ? "Tu es dans Safari, pas dans l'appli : ouvre l'appli en touchant l'icône Évolution sur ton écran d'accueil, puis réessaie ici."
+      : "Les notifications ne sont pas disponibles sur ce navigateur.");
+  }
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") throw new Error("Les notifications ont été refusées. Tu peux les autoriser dans les réglages du téléphone.");
-  const reg = await navigator.serviceWorker.ready;
+  if (perm !== "granted") throw new Error("Les notifications ont été refusées. Va dans les Réglages du téléphone, puis Notifications, puis Évolution, et autorise-les.");
+  const reg = await swReady();
   await subscribe(reg, true);
   setTurnedOff(false);
 }
@@ -89,7 +130,7 @@ export async function syncPush(userId: string) {
   if (synced === userId || !pushSupported() || Notification.permission !== "granted" || turnedOff()) return;
   synced = userId;
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await swReady();
     await subscribe(reg, false);
   } catch (e) {
     synced = null;

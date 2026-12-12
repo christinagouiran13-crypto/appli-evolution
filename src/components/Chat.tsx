@@ -35,20 +35,49 @@ function dayKey(iso: string) {
 }
 
 // Enregistrement d'un message vocal
+// Enregistrement d'un vocal. On écoute aussi le niveau du micro pendant
+// l'enregistrement : si le téléphone n'a capté aucun son (bug connu de
+// certains iPhone après une mise en veille), on prévient au lieu d'envoyer un vocal muet.
 function useRecorder() {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [level, setLevel] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<number | null>(null);
   const started = useRef(0);
+  const meter = useRef<{ ac: AudioContext; peak: number; running: boolean } | null>(null);
 
   const start = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/aac"].find((t) => MediaRecorder.isTypeSupported(t));
     const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     chunks.current = [];
-    r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+    r.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
+    // Mesure du niveau du micro (facultatif : si ça échoue, on enregistre quand même)
+    meter.current = null;
+    try {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ac = new AC();
+      await ac.resume().catch(() => undefined);
+      const an = ac.createAnalyser();
+      an.fftSize = 1024;
+      ac.createMediaStreamSource(stream).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const m = { ac, peak: 0, running: false };
+      meter.current = m;
+      const tick = () => {
+        if (meter.current !== m) return;
+        if (ac.state === "running") m.running = true;
+        an.getFloatTimeDomainData(buf);
+        let max = 0;
+        for (const v of buf) max = Math.max(max, Math.abs(v));
+        m.peak = Math.max(m.peak, max);
+        setLevel(max);
+        window.setTimeout(tick, 100);
+      };
+      tick();
+    } catch { meter.current = null; }
     r.start();
     rec.current = r;
     started.current = Date.now();
@@ -57,22 +86,28 @@ function useRecorder() {
     timer.current = window.setInterval(() => setSeconds(Math.round((Date.now() - started.current) / 1000)), 500);
   };
 
-  const stop = () => new Promise<{ blob: Blob; seconds: number } | null>((resolve) => {
+  // silent : true si le micro n'a rien capté (seulement quand la mesure a vraiment fonctionné)
+  const stop = () => new Promise<{ blob: Blob; seconds: number; silent: boolean } | null>((resolve) => {
     const r = rec.current;
     if (timer.current) window.clearInterval(timer.current);
     setRecording(false);
+    setLevel(0);
+    const m = meter.current;
+    meter.current = null;
+    const silent = !!m && m.running && m.peak < 0.01;
+    m?.ac.close().catch(() => undefined);
     if (!r) return resolve(null);
     r.onstop = () => {
       r.stream.getTracks().forEach((t) => t.stop());
       const blob = new Blob(chunks.current, { type: r.mimeType || "audio/mp4" });
-      resolve({ blob, seconds: Math.round((Date.now() - started.current) / 1000) });
+      resolve({ blob, seconds: Math.round((Date.now() - started.current) / 1000), silent: silent || blob.size < 1000 });
     };
     r.stop();
     rec.current = null;
   });
 
   const cancel = async () => { await stop(); };
-  return { recording, seconds, start, stop, cancel };
+  return { recording, seconds, level, start, stop, cancel };
 }
 
 type Props = {
@@ -93,6 +128,7 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [silentVocal, setSilentVocal] = useState<{ blob: Blob; seconds: number } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [reactions, setReactions] = useState<Map<string, Reaction[]>>(new Map());
 
@@ -292,6 +328,12 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
     }
     const res = await recorder.stop();
     if (!res || res.seconds < 1) return;
+    if (res.silent) { setSilentVocal(res); return; }
+    await sendVocal(res);
+  }
+
+  async function sendVocal(res: { blob: Blob; seconds: number }) {
+    setSilentVocal(null);
     setBusy(true);
     try {
       const ext = res.blob.type.includes("webm") ? "webm" : "m4a";
@@ -407,6 +449,15 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
       </div>
       {busy && <div className="hint" style={{ margin: "0 16px 6px" }} aria-live="polite">Envoi en cours… garde l'appli ouverte.</div>}
       {error && <div className="error" style={{ margin: "0 12px 8px" }}>{error}</div>}
+      {silentVocal && (
+        <div className="error stack-sm" style={{ margin: "0 12px 8px" }}>
+          <div>🔇 Ton vocal semble <b>sans son</b> : le micro n'a rien capté. Ferme complètement l'appli (balaie-la vers le haut), rouvre-la, puis réenregistre.</div>
+          <div className="row wrap">
+            <button className="btn btn-sm btn-light" onClick={() => setSilentVocal(null)}>Réenregistrer</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => sendVocal(silentVocal)}>Envoyer quand même</button>
+          </div>
+        </div>
+      )}
       {readOnly ? (
         <div className="chat-foot"><div className="hint" style={{ padding: 8 }}>{readOnlyText ?? "Cette conversation est en lecture seule."}</div></div>
       ) : (
@@ -460,6 +511,7 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
           {recorder.recording ? (
             <div className="grow row" style={{ minHeight: 44, padding: "0 12px" }}>
               <span className="bold">Enregistrement… {recorder.seconds} s</span>
+              <span className="vu" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round(recorder.level * 300))}%` }} /></span>
               <button className="btn-ghost btn" onClick={() => recorder.cancel()}>Annuler</button>
             </div>
           ) : (

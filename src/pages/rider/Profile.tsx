@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { compressImage, upload } from "../../lib/storage";
-import { currentPushState, disablePush, enablePush, isIOS, isStandalone, testPush } from "../../lib/push";
+import { currentPushState, disablePush, enablePush, iosTooOld, isIOS, isStandalone, reportPushEnv, testPush } from "../../lib/push";
 import { g, programLabel } from "../../lib/text";
 import { fmtDate } from "../../lib/dates";
 import type { Profile as P } from "../../lib/types";
@@ -26,10 +26,12 @@ export default function Profile() {
   const [push, setPush] = useState<string>("unknown");
   const [deletion, setDeletion] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const [pushErr, setPushErr] = useState<string | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    currentPushState().then(setPush);
+    currentPushState().then((st) => { setPush(st); reportPushEnv(me.id, st); });
     supabase.from("deletion_requests").select("id").eq("rider_id", me.id).then(({ data }) => setDeletion((data ?? []).length > 0));
   }, [me.id]);
 
@@ -65,11 +67,20 @@ export default function Profile() {
   }
 
   async function togglePush() {
-    setErr(null); setPushMsg(null);
+    setPushErr(null); setPushMsg(null); setPushBusy(true);
     try {
-      if (push === "on") { await disablePush(); setPush("off"); }
-      else { await enablePush(); setPush("on"); }
-    } catch (e) { setErr((e as Error).message); }
+      if (push === "on") { await disablePush(); setPush("off"); reportPushEnv(me.id, "off"); }
+      else {
+        await enablePush(); setPush("on"); reportPushEnv(me.id, "on");
+        setPushMsg("✅ C'est activé ! Touche « M'envoyer une notification de test » pour vérifier.");
+      }
+    } catch (e) {
+      const m = (e as Error).message || "Erreur inconnue";
+      setPushErr(m);
+      const st = await currentPushState().catch(() => "off");
+      setPush(st);
+      reportPushEnv(me.id, st, m);
+    } finally { setPushBusy(false); }
   }
 
   async function requestDeletion() {
@@ -134,13 +145,28 @@ export default function Profile() {
       <section className="card stack">
         <h2 className="h2">Notifications</h2>
         {push === "unsupported" ? (
-          <div className="small muted">
-            {isIOS() && !isStandalone()
-              ? "Sur iPhone, ajoute d'abord l'appli à ton écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), puis ouvre-la depuis l'icône."
-              : "Ce navigateur ne permet pas les notifications."}
-          </div>
+          iosTooOld() ? (
+            <div className="error">Ton iPhone n'est pas à jour : les notifications demandent au moins iOS 16.4. Va dans Réglages → Général → Mise à jour logicielle, puis reviens ici.</div>
+          ) : isIOS() && !isStandalone() ? (
+            <div className="stack-sm">
+              <div className="error">🔕 Tu es dans <b>Safari</b>, pas dans l'appli : sur iPhone, les notifications ne marchent que depuis l'icône Évolution.</div>
+              <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
+                <li>Touche le bouton <b>Partager</b> (carré avec une flèche vers le haut ; s'il n'est pas visible, touche d'abord « … » en bas à droite).</li>
+                <li>Touche <b>« Sur l'écran d'accueil »</b>. Si tu vois « Ouvrir comme app web », laisse-le <b>activé</b>.</li>
+                <li>Touche <b>« Ajouter »</b>, ferme Safari, puis ouvre l'appli par la nouvelle <b>icône Évolution</b> et reviens ici.</li>
+              </ol>
+              <div className="hint">Tu as déjà l'icône mais elle t'amène ici ? Supprime-la (appui long → Supprimer l'app) et refais ces 3 étapes.</div>
+            </div>
+          ) : (
+            <div className="small muted">Ce navigateur ne permet pas les notifications. Ouvre l'appli avec Chrome (Android) ou par l'icône Évolution (iPhone).</div>
+          )
         ) : push === "denied" ? (
-          <div className="small muted">Les notifications sont bloquées. Autorise-les dans les réglages de ton téléphone, rubrique Notifications, puis Évolution.</div>
+          <div className="stack-sm">
+            <div className="error">🔕 Les notifications sont bloquées sur ce téléphone.</div>
+            <div className="small">{isIOS()
+              ? "Va dans les Réglages de l'iPhone → Notifications → Évolution, et active « Autoriser les notifications »."
+              : "Touche le cadenas ou les 3 petits points en haut de l'écran → Paramètres du site → Notifications → Autoriser. Ou : Réglages du téléphone → Applications → Évolution → Notifications."}</div>
+          </div>
         ) : push === "on" ? (
           <>
             <div className="success">✅ Activées sur ce téléphone</div>
@@ -157,11 +183,14 @@ export default function Profile() {
         ) : (
           <>
             <div className="error">🔕 Pas encore activées sur ce téléphone : tu ne reçois rien pour l'instant.</div>
-            <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={togglePush}>
-              <Icon name="bell" size={18} />Activer sur ce téléphone
+            <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={togglePush} disabled={pushBusy}>
+              <Icon name="bell" size={18} />{pushBusy ? "Activation…" : "Activer sur ce téléphone"}
             </button>
+            {isIOS() && <div className="hint">Une fenêtre va s'ouvrir : touche <b>« Autoriser »</b>.</div>}
           </>
         )}
+        {pushErr && <div className="error">{pushErr}</div>}
+        {pushMsg && push !== "on" && <div className="small">{pushMsg}</div>}
         {push === "on" && ([
           ["messages", "Nouveaux messages"],
           ...(isRider ? [["checkin", "Rappel de check-in"], ["competition", "Veille et lendemain de concours"], ["session", "Rappel de séance"]] : []),

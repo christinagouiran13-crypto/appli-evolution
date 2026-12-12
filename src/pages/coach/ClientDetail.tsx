@@ -719,8 +719,10 @@ function PushStatus({ id }: { id: string }) {
   const { isHead } = useMe();
   const [d, setD] = useState<Dev | null | undefined>(undefined);
   const [test, setTest] = useState<string | null>(null);
+  const [env, setEnv] = useState<{ state: string | null; device: string | null; standalone: boolean | null; error: string | null; updated_at: string } | null>(null);
   const load = useCallback(() => {
     supabase.rpc("push_devices").then(({ data }) => setD(((data ?? []) as Dev[]).find((x) => x.user_id === id) ?? null));
+    supabase.from("push_env").select("state, device, standalone, error, updated_at").eq("user_id", id).maybeSingle().then(({ data }) => setEnv(data));
   }, [id]);
   useEffect(load, [load]);
 
@@ -748,6 +750,13 @@ function PushStatus({ id }: { id: string }) {
         <div className="tiny" style={{ color: "var(--vert)" }}>
           🔔 Notifications actives{d.devices > 1 ? ` sur ${d.devices} appareils` : ""} · appli ouverte {relativeDay(d.last_seen)}
           {d.last_ok ? ` · dernière notification reçue par son téléphone ${relativeDay(d.last_ok)}` : ""}
+        </div>
+      )}
+      {env && (!d || broken) && (
+        <div className="tiny muted">
+          📱 {env.device ?? "Téléphone"} · {env.standalone ? "ouverte par l'icône" : "ouverte dans le navigateur (pas par l'icône)"}
+          {env.state === "denied" ? " · notifications bloquées dans les réglages du téléphone" : env.state === "unsupported" ? " · ce navigateur ne permet pas les notifications" : ""}
+          {env.error ? ` · dernière erreur : « ${env.error} »` : ""} · vu {relativeDay(env.updated_at)}
         </div>
       )}
       {isHead && <button className="btn btn-sm btn-ghost" style={{ alignSelf: "flex-start", padding: "2px 8px" }} onClick={sendTest}>🔔 Lui envoyer une notification test</button>}

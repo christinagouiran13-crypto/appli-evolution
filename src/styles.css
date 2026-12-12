@@ -335,3 +335,7 @@ hr.sep { border: none; border-top: 1px solid var(--bord); margin: 4px 0; width: 
 /* Bilan de fin de programme */
 .bilan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 700px) { .bilan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Niveau du micro pendant un vocal : la barre bouge quand le son est capté */
+.vu { flex: 1; max-width: 120px; height: 6px; border-radius: 3px; background: var(--bord); overflow: hidden; margin: 0 10px; }
+.vu > span { display: block; height: 100%; background: var(--vert-fonce); transition: width .1s linear; }
