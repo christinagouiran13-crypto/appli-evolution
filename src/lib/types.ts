@@ -107,7 +107,7 @@ export type Resource = {
   title: string; description: string | null; path: string | null; url: string | null; created_at: string;
 };
 
-export type JuniorMission = { id: string; position: number; program: "starter90" | "levelup180"; title: string; body: string; after_message: string; pdf_path: string | null };
+export type JuniorMission = { id: string; position: number; program: "starter90" | "levelup180"; title: string; body: string; after_message: string; pdf_path: string | null; image_url?: string | null };
 
 export type Feedback = {
   id: string; rider_id: string; competition_id: string | null; date: string; title: string;

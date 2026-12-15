@@ -136,6 +136,7 @@ function MissionRow({ m, n, when, onSave, onDelete, onUp, onPdf }: { m: JuniorMi
           <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Monter" onClick={onUp}>↑</button>
           <button className="btn btn-ghost btn-sm" onClick={() => onDelete(m)}>Supprimer</button>
         </div></div>
+      {m.image_url && <img src={m.image_url} alt={m.title} style={{ width: 120, borderRadius: 10 }} />}
       <label className="small muted" htmlFor={`am-${m.id}`}>Message qui accompagne la mission, envoyé {when} ({"{prenom}"} = son prénom)</label>
       <textarea id={`am-${m.id}`} className="textarea" rows={2} value={f.after_message} onChange={(e) => setF({ ...f, after_message: e.target.value })} />
       <label className="small muted" htmlFor={`mt-${m.id}`}>Mission</label>
