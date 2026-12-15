@@ -76,5 +76,6 @@ export const FEEDBACK_QUESTIONS: { key: string; f: string; m: string }[] = [
 export function programLabel(p: Pick<Profile, "program" | "is_junior"> | null | undefined) {
   if (!p?.program) return "";
   if (p.is_junior && p.program === "starter90") return "Junior 90";
+  if (p.is_junior && p.program === "levelup180") return "Level Up Junior";
   return PROGRAM_LABEL[p.program];
 }

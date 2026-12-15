@@ -63,16 +63,17 @@ export default function CoachEssentials() {
 }
 
 function Missions() {
+  const [program, setProgram] = useState<JuniorMission["program"]>("starter90");
   const [list, setList] = useState<JuniorMission[]>([]);
   const [f, setF] = useState({ title: "", body: "" });
   const load = useCallback(() => {
-    supabase.from("junior_missions").select("*").order("position").order("created_at").then(({ data }) => setList((data as JuniorMission[]) ?? []));
-  }, []);
+    supabase.from("junior_missions").select("*").eq("program", program).order("position").order("created_at").then(({ data }) => setList((data as JuniorMission[]) ?? []));
+  }, [program]);
   useEffect(load, [load]);
 
   async function add() {
     if (!f.title.trim()) return;
-    await supabase.from("junior_missions").insert({ title: f.title.trim(), body: f.body.trim(), position: list.length });
+    await supabase.from("junior_missions").insert({ title: f.title.trim(), body: f.body.trim(), position: list.length, program });
     setF({ title: "", body: "" });
     load();
   }
@@ -105,10 +106,16 @@ function Missions() {
     <section className="stack">
       <div className="stack-sm">
         <div className="row-between wrap"><h2 className="h2">Missions junior</h2><span className="tag tag-vert">✓ Déjà en ligne</span></div>
-        <div className="hint">Environ 1 heure après la séance N (ou quand tu coches « Séance faite »), la junior reçoit ton message de fin de séance N, et la mission N. Elle la retrouve ensuite dans Indispensables, rubrique « Mes missions », sous forme de fiche mise en page (qu'elle peut enregistrer en PDF). Tu n'as rien à déposer : la fiche (bouton « Voir la fiche ») remplace le PDF.</div>
+        <div className="pills" role="group" aria-label="Programme">
+          <button className="pill" aria-pressed={program === "starter90"} onClick={() => setProgram("starter90")}>Junior 90</button>
+          <button className="pill" aria-pressed={program === "levelup180"} onClick={() => setProgram("levelup180")}>Level Up Junior</button>
+        </div>
+        <div className="hint">{program === "starter90"
+          ? "Environ 1 heure après la séance N (ou quand tu coches « Séance faite »), la junior reçoit ton message de fin de séance N, et la mission N. Elle la retrouve ensuite dans Indispensables, rubrique « Mes missions », sous forme de fiche mise en page (qu'elle peut enregistrer en PDF). Tu n'as rien à déposer : la fiche (bouton « Voir la fiche ») remplace le PDF."
+          : "Une mission tous les 15 jours, à 10 h : la 1re le jour où tu passes la junior en Level Up Junior (onglet Gestion de sa fiche), puis 15 jours après, etc. Elle la retrouve aussi dans Indispensables, rubrique « Mes missions »."}</div>
       </div>
       {list.length === 0 && <div className="empty">Aucune mission pour l'instant.</div>}
-      {list.map((m, i) => <MissionRow key={m.id} m={m} n={i + 1} onSave={save} onDelete={del} onUp={() => move(i, -1)} onPdf={(f) => attachPdf(m, f)} />)}
+      {list.map((m, i) => <MissionRow key={m.id} m={m} n={i + 1} when={program === "levelup180" ? (i === 0 ? "le jour du début" : `au jour ${i * 15}`) : `après la séance ${i + 1}`} onSave={save} onDelete={del} onUp={() => move(i, -1)} onPdf={(f) => attachPdf(m, f)} />)}
       <div className="card card-lg stack">
         <div className="h3">Nouvelle mission</div>
         <input className="input" aria-label="Titre de la mission" placeholder="Titre (ex. : Ma bulle de concentration)" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
@@ -119,7 +126,7 @@ function Missions() {
   );
 }
 
-function MissionRow({ m, n, onSave, onDelete, onUp, onPdf }: { m: JuniorMission; n: number; onSave: (m: JuniorMission) => void; onDelete: (m: JuniorMission) => void; onUp: () => void; onPdf: (f: File) => void }) {
+function MissionRow({ m, n, when, onSave, onDelete, onUp, onPdf }: { m: JuniorMission; n: number; when: string; onSave: (m: JuniorMission) => void; onDelete: (m: JuniorMission) => void; onUp: () => void; onPdf: (f: File) => void }) {
   const [f, setF] = useState(m);
   useEffect(() => setF(m), [m]);
   return (
@@ -129,7 +136,7 @@ function MissionRow({ m, n, onSave, onDelete, onUp, onPdf }: { m: JuniorMission;
           <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Monter" onClick={onUp}>↑</button>
           <button className="btn btn-ghost btn-sm" onClick={() => onDelete(m)}>Supprimer</button>
         </div></div>
-      <label className="small muted" htmlFor={`am-${m.id}`}>Message après la séance {n} ({"{prenom}"} = son prénom)</label>
+      <label className="small muted" htmlFor={`am-${m.id}`}>Message qui accompagne la mission, envoyé {when} ({"{prenom}"} = son prénom)</label>
       <textarea id={`am-${m.id}`} className="textarea" rows={2} value={f.after_message} onChange={(e) => setF({ ...f, after_message: e.target.value })} />
       <label className="small muted" htmlFor={`mt-${m.id}`}>Mission</label>
       <input id={`mt-${m.id}`} className="input" aria-label="Titre" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />

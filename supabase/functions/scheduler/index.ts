@@ -132,9 +132,12 @@ Deno.serve(async (req) => {
     }
     return names.get(key)!;
   };
+  // Level Up Junior : 3 mois (12 semaines), comme Junior 90
+  const programWeeks = (r: Rider) =>
+    r.program === "levelup180" && r.is_junior ? 12 : (weeks[r.program ?? ""] ?? (r.program === "starter90" ? 12 : 26));
   const ended = (r: Rider) =>
     (r.program === "starter90" || r.program === "levelup180") && !!r.program_start &&
-    today > addDays(r.program_start, (weeks[r.program] ?? (r.program === "starter90" ? 12 : 26)) * 7 + (r.pause_days ?? 0));
+    today > addDays(r.program_start, programWeeks(r) * 7 + (r.pause_days ?? 0));
   // En pause (vacances…) : aucun message automatique
   const paused = (r: Rider) => !!r.pause_until && r.pause_until >= today;
   const riders = ((riderRows ?? []) as Rider[]).filter((r) => !ended(r) && !paused(r));
@@ -268,6 +271,15 @@ Deno.serve(async (req) => {
       if (!byId.has(s.rider_id)) continue;
       const { data: ok } = await db.rpc("deliver_junior_mission", { sid: s.id });
       if (ok) ctx.sent.push(`junior_mission:${byId.get(s.rider_id)!.first_name}`);
+    }
+  }
+
+  // 6 ter bis. Level Up Junior : une nouvelle mission tous les 15 jours (la 1re le jour du début), à partir de 10 h
+  if (hour >= 10) {
+    for (const r of riders) {
+      if (!r.is_junior || r.program !== "levelup180") continue;
+      const { data: ok } = await db.rpc("deliver_levelup_mission", { rider: r.id });
+      if (ok) ctx.sent.push(`levelup_mission:${r.first_name}`);
     }
   }
 

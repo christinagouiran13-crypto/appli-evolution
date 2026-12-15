@@ -13,7 +13,9 @@ export default function MissionPage() {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     supabase.from("junior_missions").select("*").order("position").order("created_at").then(({ data }) => {
-      const list = (data as JuniorMission[]) ?? [];
+      const all = (data as JuniorMission[]) ?? [];
+      const prog = all.find((x) => x.id === id)?.program ?? "starter90";
+      const list = all.filter((x) => (x.program ?? "starter90") === prog);
       const i = list.findIndex((x) => x.id === id);
       setIndex(Math.max(0, i));
       setM(list[i] ?? null);
