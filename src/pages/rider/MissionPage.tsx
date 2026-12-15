@@ -25,9 +25,13 @@ export default function MissionPage() {
   return (
     <div className="page">
       <div className="no-print"><BackHeader /></div>
-      <MissionSheet m={m} index={index} />
+      {m.image_url ? (
+        <img src={m.image_url} alt={m.title} style={{ width: "100%", maxWidth: 540, borderRadius: 16, alignSelf: "center", boxShadow: "0 2px 12px rgba(0,0,0,.08)" }} />
+      ) : <MissionSheet m={m} index={index} />}
       <div className="row wrap no-print">
-        <button className="btn btn-sm" onClick={() => window.print()}><Icon name="share" size={16} />Enregistrer en PDF ou imprimer</button>
+        {m.image_url
+          ? <a className="btn btn-sm" href={m.image_url} download={`mission-${index + 1}.jpg`}><Icon name="share" size={16} />Enregistrer l'image</a>
+          : <button className="btn btn-sm" onClick={() => window.print()}><Icon name="share" size={16} />Enregistrer en PDF ou imprimer</button>}
         {m.pdf_path && (
           <button className="btn btn-sm btn-light" onClick={async () => { const u = await signedUrl("resources", m.pdf_path!); if (u) window.open(u, "_blank"); }}>Ouvrir le PDF de Christina</button>
         )}

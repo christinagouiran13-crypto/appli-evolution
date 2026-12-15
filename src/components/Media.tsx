@@ -6,7 +6,8 @@ export function useSigned(bucket: string, path: string | null | undefined) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let ok = true;
-    if (path) signedUrl(bucket, path).then((u) => ok && setUrl(u));
+    if (path?.startsWith("/")) setUrl(path); // image de l'appli (ex. fiche mission)
+    else if (path) signedUrl(bucket, path).then((u) => ok && setUrl(u));
     return () => { ok = false; };
   }, [bucket, path]);
   return url;
