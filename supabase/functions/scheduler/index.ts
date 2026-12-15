@@ -57,7 +57,7 @@ type Rider = {
 type Ctx = {
   db: SupabaseClient;
   coachId: string;
-  templates: Record<string, { body: string; enabled: boolean }>;
+  templates: Record<string, { body: string; enabled: boolean; variants: string[] | null }>;
   sent: string[];
   chat: Set<string>; // échange dans la conversation privée depuis moins de 48 h
   hold: Set<string>; // message automatique depuis moins de 3 jours
@@ -82,10 +82,21 @@ async function deliver(
     // jamais moins de 3 jours après un autre message automatique.
     if (logCode !== "tuesday" && (ctx.hold.has(rider.id) || ctx.weekday === "Mon" || ctx.weekday === "Tue")) return;
   }
-  const { error: logErr } = await ctx.db.from("auto_message_log")
-    .insert({ rider_id: rider.id, code: logCode, ref_key: refKey });
+  // Plusieurs versions : chaque cavalière reçoit la suivante de celle qu'elle a eue la dernière fois
+  const versions = [tpl.body, ...(tpl.variants ?? [])].filter((v) => v && v.trim());
+  let variant = 0;
+  if (versions.length > 1) {
+    const { data: last } = await ctx.db.from("auto_message_log").select("variant")
+      .eq("rider_id", rider.id).eq("template", code).not("variant", "is", null)
+      .order("sent_at", { ascending: false }).limit(1).maybeSingle();
+    variant = last ? ((last.variant as number) + 1) % versions.length : 0;
+  }
+  const log = versions.length > 1 || tpl.variants
+    ? { rider_id: rider.id, code: logCode, ref_key: refKey, template: code, variant }
+    : { rider_id: rider.id, code: logCode, ref_key: refKey };
+  const { error: logErr } = await ctx.db.from("auto_message_log").insert(log);
   if (logErr) return; // déjà envoyé
-  const text = fill(tpl.body, rider, extra);
+  const text = fill(versions[variant] ?? tpl.body, rider, extra);
   await ctx.db.from("messages").insert({
     thread_rider_id: rider.id, sender_id: ctx.coachId, kind: "auto", body: text,
   });
@@ -110,7 +121,9 @@ Deno.serve(async (req) => {
   const { data: coach } = await db.from("profiles").select("id").eq("role", "coach").eq("team_coach", false).order("created_at").limit(1).single();
   if (!coach) return json({ skipped: "no coach" });
 
-  const { data: tpls } = await db.from("auto_messages").select("code, body, enabled");
+  let { data: tpls, error: tplErr } = await db.from("auto_messages").select("code, body, enabled, variants");
+  // Base pas encore mise à jour (pas de versions en plus) : on garde le texte principal
+  if (tplErr) ({ data: tpls } = await db.from("auto_messages").select("code, body, enabled"));
   const ctx: Ctx = {
     db, coachId: coach.id, sent: [], chat: new Set(), hold: new Set(), unsure: false, weekday,
     templates: Object.fromEntries((tpls ?? []).map((t) => [t.code, t])),
