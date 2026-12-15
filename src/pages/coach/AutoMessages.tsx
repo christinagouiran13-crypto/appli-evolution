@@ -6,8 +6,8 @@ type Tpl = { code: string; label: string; body: string; enabled: boolean; sort: 
 
 const WHEN: Record<string, string> = {
   welcome: "Dans sa conversation privée, dès qu'elle active son compte.",
-  tuesday_a: "Le mardi à 9 h, une semaine sur deux (en alternance avec B).",
-  tuesday_b: "Le mardi à 9 h, une semaine sur deux (en alternance avec A).",
+  tuesday_a: "Le mardi à 9 h, une semaine sur deux (en alternance avec B). Pas envoyé si le check-in de la semaine est déjà fait ou s’il y a eu un échange dans les 48 h.",
+  tuesday_b: "Le mardi à 9 h, une semaine sur deux (en alternance avec A). Pas envoyé si le check-in de la semaine est déjà fait ou s’il y a eu un échange dans les 48 h.",
   eve_competition: "La veille d'un concours noté dans son calendrier, à 18 h.",
   after_competition: "Le lendemain d'un concours à 10 h, si le débrief n'est pas fait.",
   no_checkin_7d: "Après 7 jours sans check-in, à 10 h (une seule fois).",
