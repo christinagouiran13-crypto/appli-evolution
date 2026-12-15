@@ -119,12 +119,9 @@ export default function Routine() {
       {editing ? (
         <div className="stack-sm">
           {steps.map((s, i) => (
-            <div key={s.id} className="row" style={{ gap: 4 }}>
-              <input className="input grow" aria-label={`Étape ${i + 1}`} value={s.text} onChange={(e) => editStep(s.id, e.target.value)} onBlur={() => r && saveSteps(r.steps)} />
-              <button className="icon-btn" style={{ width: 38, height: 38 }} aria-label="Monter l'étape" onClick={() => moveStep(i, -1)}>↑</button>
-              <MoveTo current={phase} onMove={(to) => r && saveSteps(moveToPhase(r.steps, phase, s.id, to))} />
-              <button className="icon-btn" style={{ width: 38, height: 38 }} aria-label="Supprimer l'étape" onClick={() => delStep(s.id)}><Icon name="close" size={14} /></button>
-            </div>
+            <StepEdit key={s.id} label={`Étape ${i + 1}`} value={s.text} onChange={(v) => editStep(s.id, v)} onBlur={() => r && saveSteps(r.steps)}
+              onUp={() => moveStep(i, -1)} onDelete={() => delStep(s.id)}
+              move={<MoveTo current={phase} onMove={(to) => r && saveSteps(moveToPhase(r.steps, phase, s.id, to))} />} />
           ))}
           <div className="row">
             <input className="input grow" aria-label="Nouvelle étape" placeholder={info.ph} value={draft}
@@ -184,9 +181,29 @@ export function moveToPhase(steps: R["steps"], from: Phase, id: string, to: Phas
   return { ...steps, [from]: (steps[from] ?? []).filter((x) => x.id !== id), [to]: [...(steps[to] ?? []), step] };
 }
 
+// Une étape de routine en modification : le texte en entier (sur plusieurs lignes
+// si besoin), et les boutons en dessous.
+export function StepEdit({ value, label, onChange, onBlur, onUp, move, onDelete }: {
+  value: string; label: string; onChange: (v: string) => void; onBlur?: () => void;
+  onUp: () => void; move: React.ReactNode; onDelete: () => void;
+}) {
+  const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
+  return (
+    <div className="step-edit">
+      <textarea className="textarea" rows={1} aria-label={label} value={value} placeholder="Étape"
+        ref={grow} onInput={(e) => grow(e.currentTarget)} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
+      <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
+        <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Monter l'étape" onClick={onUp}>↑</button>
+        {move}
+        <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Supprimer l'étape" onClick={onDelete}><Icon name="close" size={13} /></button>
+      </div>
+    </div>
+  );
+}
+
 export function MoveTo({ current, onMove }: { current: Phase; onMove: (to: Phase) => void }) {
   return (
-    <select className="input" style={{ width: 44, padding: "0 4px", height: 38 }} aria-label="Déplacer vers…" value=""
+    <select className="input" style={{ width: 44, padding: "0 4px", height: 32 }} aria-label="Déplacer vers…" value=""
       onChange={(e) => e.target.value && onMove(e.target.value as Phase)}>
       <option value="">⇄</option>
       {PHASES.filter((p) => p.key !== current).map((p) => <option key={p.key} value={p.key}>Déplacer vers : {p.title}</option>)}
