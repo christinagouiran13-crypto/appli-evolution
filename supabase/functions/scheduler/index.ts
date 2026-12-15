@@ -57,10 +57,11 @@ type Rider = {
 type Ctx = {
   db: SupabaseClient;
   coachId: string;
-  templates: Record<string, { body: string; enabled: boolean }>;
+  templates: Record<string, { body: string; enabled: boolean; variants: string[] | null }>;
   sent: string[];
   chat: Set<string>; // échange dans la conversation privée depuis moins de 48 h
   hold: Set<string>; // message automatique depuis moins de 3 jours
+  unsure: boolean; // listes incomplètes (erreur de lecture) : aucune relance, par prudence
   weekday: string;
 };
 
@@ -76,15 +77,26 @@ async function deliver(
   if (!tpl || !tpl.enabled) return;
   const nudge = NUDGES.has(logCode);
   if (nudge) {
-    if (ctx.chat.has(rider.id)) return;
+    if (ctx.unsure || ctx.chat.has(rider.id)) return;
     // Le message du mardi reste prioritaire ; les autres relances partent du mercredi au dimanche,
     // jamais moins de 3 jours après un autre message automatique.
     if (logCode !== "tuesday" && (ctx.hold.has(rider.id) || ctx.weekday === "Mon" || ctx.weekday === "Tue")) return;
   }
-  const { error: logErr } = await ctx.db.from("auto_message_log")
-    .insert({ rider_id: rider.id, code: logCode, ref_key: refKey });
+  // Plusieurs versions : chaque cavalière reçoit la suivante de celle qu'elle a eue la dernière fois
+  const versions = [tpl.body, ...(tpl.variants ?? [])].filter((v) => v && v.trim());
+  let variant = 0;
+  if (versions.length > 1) {
+    const { data: last } = await ctx.db.from("auto_message_log").select("variant")
+      .eq("rider_id", rider.id).eq("template", code).not("variant", "is", null)
+      .order("sent_at", { ascending: false }).limit(1).maybeSingle();
+    variant = last ? ((last.variant as number) + 1) % versions.length : 0;
+  }
+  const log = versions.length > 1 || tpl.variants
+    ? { rider_id: rider.id, code: logCode, ref_key: refKey, template: code, variant }
+    : { rider_id: rider.id, code: logCode, ref_key: refKey };
+  const { error: logErr } = await ctx.db.from("auto_message_log").insert(log);
   if (logErr) return; // déjà envoyé
-  const text = fill(tpl.body, rider, extra);
+  const text = fill(versions[variant] ?? tpl.body, rider, extra);
   await ctx.db.from("messages").insert({
     thread_rider_id: rider.id, sender_id: ctx.coachId, kind: "auto", body: text,
   });
@@ -109,9 +121,11 @@ Deno.serve(async (req) => {
   const { data: coach } = await db.from("profiles").select("id").eq("role", "coach").eq("team_coach", false).order("created_at").limit(1).single();
   if (!coach) return json({ skipped: "no coach" });
 
-  const { data: tpls } = await db.from("auto_messages").select("code, body, enabled");
+  let { data: tpls, error: tplErr } = await db.from("auto_messages").select("code, body, enabled, variants");
+  // Base pas encore mise à jour (pas de versions en plus) : on garde le texte principal
+  if (tplErr) ({ data: tpls } = await db.from("auto_messages").select("code, body, enabled"));
   const ctx: Ctx = {
-    db, coachId: coach.id, sent: [], chat: new Set(), hold: new Set(), weekday,
+    db, coachId: coach.id, sent: [], chat: new Set(), hold: new Set(), unsure: false, weekday,
     templates: Object.fromEntries((tpls ?? []).map((t) => [t.code, t])),
   };
 
@@ -146,20 +160,38 @@ Deno.serve(async (req) => {
   // Pas de message « prendre des nouvelles » si :
   //  - un échange a eu lieu dans la conversation privée dans les 48 dernières heures ;
   //  - un message automatique est déjà parti dans les 3 derniers jours.
-  const { data: chatRows } = await db.from("messages").select("thread_rider_id")
-    .not("thread_rider_id", "is", null).neq("kind", "auto")
-    .gte("created_at", new Date(now.getTime() - 48 * 3600 * 1000).toISOString());
-  const { data: autoRows } = await db.from("messages").select("thread_rider_id")
-    .not("thread_rider_id", "is", null).eq("kind", "auto")
-    .gte("created_at", new Date(now.getTime() - 3 * 86400 * 1000).toISOString());
-  for (const m of chatRows ?? []) ctx.chat.add(m.thread_rider_id as string);
-  for (const m of autoRows ?? []) ctx.hold.add(m.thread_rider_id as string);
+  // Lecture page par page : la base ne renvoie que 1000 lignes à la fois, sinon des cavalières
+  // manqueraient dans ces listes et recevraient la relance quand même.
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("messages").select("id, thread_rider_id")
+      .not("thread_rider_id", "is", null).neq("kind", "auto")
+      .gte("created_at", new Date(now.getTime() - 48 * 3600 * 1000).toISOString())
+      .order("id").range(from, from + 999);
+    if (error) { ctx.unsure = true; break; }
+    for (const m of data ?? []) ctx.chat.add(m.thread_rider_id as string);
+    if ((data ?? []).length < 1000) break;
+  }
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("messages").select("id, thread_rider_id")
+      .not("thread_rider_id", "is", null).eq("kind", "auto")
+      .gte("created_at", new Date(now.getTime() - 3 * 86400 * 1000).toISOString())
+      .order("id").range(from, from + 999);
+    if (error) { ctx.unsure = true; break; }
+    for (const m of data ?? []) ctx.hold.add(m.thread_rider_id as string);
+    if ((data ?? []).length < 1000) break;
+  }
 
   // 1. Message du mardi (à partir de 9 h), deux versions en alternance
   if (weekday === "Tue" && hour >= 9) {
     const week = mondayOf(today);
     const code = isoWeekNumber(today) % 2 === 0 ? "tuesday_a" : "tuesday_b";
-    for (const r of riders) await deliver(ctx, r, code, "tuesday", week, "checkin", "/checkin");
+    // Check-in de la semaine déjà fait (depuis lundi) : pas de message
+    const { data: done, error } = await db.from("checkins").select("rider_id").eq("week_start", week);
+    const checked = new Set((done ?? []).map((c) => c.rider_id as string));
+    for (const r of riders) {
+      if (error || checked.has(r.id)) continue;
+      await deliver(ctx, r, code, "tuesday", week, "checkin", "/checkin");
+    }
   }
 
   // 2. Veille de concours (à partir de 18 h)
@@ -319,5 +351,5 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ today, hour, weekday, sent: ctx.sent });
+  return json({ today, hour, weekday, sent: ctx.sent, ...(ctx.unsure ? { warning: "relances suspendues : lecture des échanges impossible" } : {}) });
 });
