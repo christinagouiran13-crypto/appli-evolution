@@ -55,10 +55,17 @@ export function relativeDay(iso: string) {
   return fmtShort(iso);
 }
 
+// Durée du programme en semaines (Level Up Junior : 3 mois, comme Junior 90)
+export function programWeeks(p: Pick<Profile, "program" | "is_junior">, s: Settings | null) {
+  if (p.program === "levelup180" && p.is_junior) return 12;
+  if (p.program !== "starter90" && p.program !== "levelup180") return 12;
+  return s?.program_weeks?.[p.program] ?? (p.program === "starter90" ? 12 : 26);
+}
+
 // « Semaine 5 sur 12 » / « Mois 2 sur 6 »
 export function programProgress(p: Profile, s: Settings | null) {
   if (!p.program || !p.program_start || p.program === "club") return null;
-  const totalWeeks = s?.program_weeks?.[p.program] ?? (p.program === "starter90" ? 12 : 26);
+  const totalWeeks = programWeeks(p, s);
   // Les jours de pause ne comptent pas dans le programme
   const pauseDays = p.pause_days ?? 0;
   const today = todayISO();

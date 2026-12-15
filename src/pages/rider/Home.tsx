@@ -56,7 +56,7 @@ export default function Home() {
 
   const prog = programProgress(me, settings);
   // Bilan disponible dans les 2 dernières semaines du programme, et après
-  const bilanReady = !me.is_junior && (me.status === "alumni" || me.team_coach || (!!prog && todayISO() >= addDays(prog.end, -14)));
+  const bilanReady = (!me.is_junior || me.program === "levelup180") && (me.status === "alumni" || me.team_coach || (!!prog && todayISO() >= addDays(prog.end, -14)));
   const streak = d ? computeStreak(d.weeks) : null;
 
   return (

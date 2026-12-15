@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { callFunction, supabase } from "../../lib/supabase";
 import { useMe } from "../../lib/auth";
-import { addDays, daysBetween, fmtDate, fmtDateTime, fmtShort, programProgress, relativeDay, todayISO } from "../../lib/dates";
+import { addDays, daysBetween, fmtDate, fmtDateTime, fmtShort, programProgress, programWeeks, relativeDay, todayISO } from "../../lib/dates";
 import { BADGES, PROGRAM_LABEL, STARTER_SESSIONS, badgeName, programLabel } from "../../lib/text";
 import { newId, upload } from "../../lib/storage";
 import type { SessionReport } from "../../lib/types";
@@ -478,7 +478,7 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
     } catch (e) { setErr((e as Error).message); }
   }
 
-  const end = p.program_start && p.program !== "club" && p.program ? addDays(p.program_start, (settings?.program_weeks?.[p.program] ?? 12) * 7) : null;
+  const end = p.program_start && p.program !== "club" && p.program ? addDays(p.program_start, programWeeks(p, settings) * 7) : null;
 
   return (
     <div className="stack-lg" style={{ maxWidth: 760 }}>
@@ -513,8 +513,15 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
             {(["starter90", "levelup180", "club"] as const).map((k) => (
               <button key={k} className="pill" aria-pressed={!junior && f.program === k} onClick={() => { setJunior(false); setF({ ...f, program: k }); }}>{PROGRAM_LABEL[k]}</button>
             ))}
-            <button className="pill" aria-pressed={junior} onClick={() => { setJunior(true); setF({ ...f, program: "starter90" }); }}>Junior 90</button>
+            <button className="pill" aria-pressed={junior && f.program === "starter90"} onClick={() => { setJunior(true); setF({ ...f, program: "starter90" }); }}>Junior 90</button>
+            <button className="pill" aria-pressed={junior && f.program === "levelup180"} onClick={() => { setJunior(true); setF({ ...f, program: "levelup180" }); }}>Level Up Junior</button>
           </div></div>
+        {junior && f.program === "levelup180" && !(p.is_junior && p.program === "levelup180") && (
+          <div className="hint">
+            En enregistrant, Level Up Junior commence <b>aujourd'hui</b> : 3 mois, 3 séances (une par mois) et une nouvelle mission tous les 15 jours.
+            La 1<sup>re</sup> mission part aujourd'hui (à partir de 10 h). Ses séances Junior 90 déjà faites restent dans son historique.
+          </div>
+        )}
         {junior && !p.is_junior && (
           <label className="check" style={{ background: "var(--creme)", borderRadius: 12, padding: 10 }}>
             <input type="checkbox" checked={parentOk} onChange={(e) => setParentOk(e.target.checked)} />
@@ -529,15 +536,22 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
         <div className="field"><label htmlFor="gsp">Avancée vers l'objectif de finalité : {f.season_goal_progress} %</label>
           <input id="gsp" type="range" min={0} max={100} step={5} value={f.season_goal_progress} onChange={(e) => setF({ ...f, season_goal_progress: Number(e.target.value) })} /></div>
         <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={async () => {
-          if (junior !== p.is_junior) {
-            if (junior && !parentOk) { setErr("Coche l'accord du parent pour passer en Junior 90."); return; }
+          const toLevelUp = junior && f.program === "levelup180" && !(p.is_junior && p.program === "levelup180");
+          if (toLevelUp) {
+            if (!p.is_junior && !parentOk) { setErr("Coche l'accord du parent pour passer en Level Up Junior."); return; }
+            if (!confirm(`Passer ${p.first_name} en Level Up Junior à partir d'aujourd'hui ? Sa 1re mission part aujourd'hui.`)) return;
+            const { error } = await supabase.rpc("set_levelup_junior", { rider: p.id, parent_ok: parentOk });
+            if (error) { setErr(error.message); return; }
+          } else if (junior !== p.is_junior || (junior && f.program === "starter90" && p.program !== "starter90")) {
+            if (junior && !p.is_junior && !parentOk) { setErr("Coche l'accord du parent pour passer en Junior 90."); return; }
             const { error } = await supabase.rpc("set_junior", { rider: p.id, junior, parent_ok: parentOk });
             if (error) { setErr(error.message); return; }
           }
           await save({
           first_name: f.first_name.trim(), last_name: f.last_name.trim(), gender: f.gender, program: f.program,
-          program_start: f.program_start || null, season_goal_progress: f.season_goal_progress, current_module: f.current_module.trim() || null,
+          program_start: toLevelUp ? todayISO() : f.program_start || null, season_goal_progress: f.season_goal_progress, current_module: f.current_module.trim() || null,
         });
+          if (toLevelUp) setF((x) => ({ ...x, program_start: todayISO() }));
         }}>Enregistrer</button>
       </section>
 
