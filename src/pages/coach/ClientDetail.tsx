@@ -363,6 +363,21 @@ function Seances({ p }: { p: Profile }) {
           </>
         );
       })()}
+      {(() => {
+        // Avant la prochaine séance : le dernier débrief (vocal + points clés) à réécouter
+        const next = list.find((x) => !x.done);
+        const last = [...list].reverse().find((x) => x.done && (reports.get(x.id)?.audio_path || reports.get(x.id)?.key_points));
+        const r = last ? reports.get(last.id) : null;
+        if (!last || !r) return null;
+        return (
+          <div className="card card-lg stack-sm" style={{ background: "#FFF6DD", borderColor: "#F2D27A" }}>
+            <b>📌 {next ? `Avant la séance ${next.number ?? ""}` : "Dernier débrief"} : à reprendre de la séance {last.number ?? ""}{last.theme ? ` (${last.theme})` : ""}</b>
+            {r.audio_path && <SignedAudio bucket="coach-audio" path={r.audio_path} />}
+            {r.key_points && <div className="small" style={{ whiteSpace: "pre-wrap" }}>{r.key_points}</div>}
+            <div className="tiny muted">Débrief du {fmtDate(r.updated_at ?? r.created_at)}{authors.get(r.author_id) ? ` par ${authors.get(r.author_id)}` : ""}</div>
+          </div>
+        );
+      })()}
       <div className="hint">Quand elle réserve depuis l'appli, la séance suivante se marque « Réservée » toute seule (avec la date si la clé Calendly est configurée). Tu peux toujours corriger une date ici.</div>
       {list.length === 0 && p.program === "starter90" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={createStarter}>Créer ses 5 séances Starter 90</button>}
       {msg && <div className="success">{msg}</div>}
