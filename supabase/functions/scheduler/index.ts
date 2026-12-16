@@ -69,11 +69,19 @@ const NUDGES = new Set(["tuesday", "no_checkin_7d", "session_reminder", "junior_
 
 // Envoie un message automatique (conversation privée + notification), une seule fois.
 async function deliver(
-  ctx: Ctx, rider: Rider, code: string, logCode: string, refKey: string,
+  ctx: Ctx, rider: Rider, codes: string | string[], logCode: string, refKey: string,
   pref: string, url: string, extra: Record<string, string> = {},
 ) {
+  // Plusieurs versions : chaque cliente les reçoit à tour de rôle (A, puis B, puis C…)
+  const list = (Array.isArray(codes) ? codes : [codes]).filter((c) => ctx.templates[c]?.enabled);
+  if (!list.length) return;
+  let code = list[0];
+  if (list.length > 1) {
+    const { count } = await ctx.db.from("auto_message_log").select("ref_key", { count: "exact", head: true })
+      .eq("rider_id", rider.id).eq("code", logCode);
+    code = list[(count ?? 0) % list.length];
+  }
   const tpl = ctx.templates[code];
-  if (!tpl || !tpl.enabled) return;
   const nudge = NUDGES.has(logCode);
   if (nudge) {
     if (ctx.chat.has(rider.id)) return;
@@ -158,8 +166,7 @@ Deno.serve(async (req) => {
   // 1. Message du mardi (à partir de 9 h), deux versions en alternance
   if (weekday === "Tue" && hour >= 9) {
     const week = mondayOf(today);
-    const code = isoWeekNumber(today) % 2 === 0 ? "tuesday_a" : "tuesday_b";
-    for (const r of riders) await deliver(ctx, r, code, "tuesday", week, "checkin", "/checkin");
+    for (const r of riders) await deliver(ctx, r, ["tuesday_a", "tuesday_b", "tuesday_c"], "tuesday", week, "checkin", "/checkin");
   }
 
   // 2. Veille de concours (à partir de 18 h)
@@ -167,18 +174,22 @@ Deno.serve(async (req) => {
     const { data: comps } = await db.from("competitions").select("id, rider_id").eq("date", tomorrow);
     for (const c of comps ?? []) {
       const r = byId.get(c.rider_id);
-      if (r) await deliver(ctx, r, "eve_competition", "eve_competition", c.id, "competition", "/routine");
+      if (r) await deliver(ctx, r, ["eve_competition", "eve_competition_b"], "eve_competition", c.id, "competition", "/routine");
     }
   }
 
   // 3. Lendemain de concours (à partir de 10 h) si le débrief n'est pas fait
   if (hour >= 10) {
-    const { data: comps } = await db.from("competitions").select("id, rider_id").eq("date", yesterday);
+    const { data: comps } = await db.from("competitions").select("id, rider_id, date").eq("date", yesterday);
     for (const c of comps ?? []) {
       const r = byId.get(c.rider_id);
       if (!r) continue;
-      const { count } = await db.from("debriefs").select("id", { count: "exact", head: true }).eq("competition_id", c.id);
-      if (!count) await deliver(ctx, r, "after_competition", "after_competition", c.id, "competition", `/concours/debrief?concours=${c.id}`);
+      // Déjà fait d'elle-même (débrief ou feedback depuis le concours) : pas de message
+      const { count: d1 } = await db.from("debriefs").select("id", { count: "exact", head: true }).eq("kind", "concours")
+        .eq("rider_id", r.id).or(`competition_id.eq.${c.id},date.gte.${c.date}`);
+      const { count: d2 } = await db.from("competition_feedback").select("id", { count: "exact", head: true })
+        .eq("rider_id", r.id).or(`competition_id.eq.${c.id},date.gte.${c.date}`);
+      if (!d1 && !d2) await deliver(ctx, r, ["after_competition", "after_competition_b"], "after_competition", c.id, "competition", `/concours/debrief?concours=${c.id}`);
     }
   }
 
@@ -194,7 +205,7 @@ Deno.serve(async (req) => {
         if (back > since) since = back;
       }
       if (now.getTime() - since.getTime() >= 7 * 86400000) {
-        await deliver(ctx, r, "no_checkin_7d", "no_checkin_7d", last?.id ?? "none", "checkin", "/checkin");
+        await deliver(ctx, r, ["no_checkin_7d", "no_checkin_7d_b"], "no_checkin_7d", last?.id ?? "none", "checkin", "/checkin");
       }
     }
   }
