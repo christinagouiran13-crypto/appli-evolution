@@ -83,3 +83,4 @@ Date : 10 novembre 2026. Ces choix complètent le cahier des charges (version 1)
 - 2026-12-15 · Routine (fiche cliente et espace cavalière) : chaque étape s'affiche en entier sur plusieurs lignes, boutons en dessous (avant, le texte était coupé au premier mot).
 - 2026-12-16 · Débrief de séance de la coach : vocal + « gros points à reprendre » sur chaque séance (onglet Séances), fichiers dans un espace privé coachs (coach-audio) ; encadré « À reprendre avant la séance N » en haut de l'onglet. Enregistreur de vocal partagé (lib/useRecorder).
 - 2026-12-16 : liens cliquables dans les messages (privés, groupe, message épinglé) via le composant Linkify.
+- 2026-12-17 : messages automatiques en plusieurs versions (mardi A/B/C, veille et lendemain de concours A/B, 7 jours sans nouvelles A/B), envoyées à tour de rôle à chaque cliente ; le message du lendemain de concours ne part pas si elle a déjà fait son débrief ou son feedback.
