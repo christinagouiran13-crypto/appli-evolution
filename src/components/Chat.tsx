@@ -1,3 +1,4 @@
+import { Linkify } from "./Linkify";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ensureRealtimeAuth, supabase } from "../lib/supabase";
 import { compressImage, newId, upload } from "../lib/storage";
@@ -298,7 +299,7 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
       {header}
       {pinned && (
         <div style={{ padding: "0 16px 8px" }}>
-          <div className="pinned"><Icon name="pin" size={18} /><div><b>Épinglé par Christina · </b>{pinned.body ?? "Photo"}</div></div>
+          <div className="pinned"><Icon name="pin" size={18} /><div><b>Épinglé par Christina · </b>{pinned.body ? <Linkify text={pinned.body} /> : "Photo"}</div></div>
         </div>
       )}
       <div className="chat-body" ref={bodyRef} onScroll={onScroll} aria-live="polite">
@@ -339,7 +340,7 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
                   {m.image_path && <SignedImage path={m.image_path} />}
                   {m.video_path && <SignedVideo path={m.video_path} />}
                   {m.audio_path && <SignedAudio path={m.audio_path} />}
-                  {m.body && <div style={{ marginTop: m.image_path || m.video_path ? 6 : 0 }}>{m.body}</div>}
+                  {m.body && <div style={{ marginTop: m.image_path || m.video_path ? 6 : 0 }}><Linkify text={m.body} /></div>}
                 </div>
                 {groups.length > 0 && (
                   <div className="reactions">
