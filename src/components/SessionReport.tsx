@@ -1,5 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { newId, upload } from "../lib/storage";
+import { useRecorder } from "../lib/useRecorder";
+import { SignedAudio } from "./Media";
+import { AudioPlayer } from "./AudioPlayer";
 import { useMe } from "../lib/auth";
 import { fmtDate } from "../lib/dates";
 import type { Session, SessionReport } from "../lib/types";
@@ -25,18 +29,49 @@ export function SessionReportBox({ s, report, authorName, onSaved }: {
   const [f, setF] = useState({
     attention_score: report?.attention_score ?? "", liked: report?.liked ?? "", implemented: report?.implemented ?? "",
     stop_answer: report?.stop_answer ?? "", action_plan: report?.action_plan ?? "", notes: report?.notes ?? "",
+    key_points: report?.key_points ?? "",
   });
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rec = useRecorder();
+  // Vocal enregistré mais pas encore envoyé
+  const [vocal, setVocal] = useState<{ blob: Blob; seconds: number; url: string } | null>(null);
+  const [dropAudio, setDropAudio] = useState(false);
+  useEffect(() => () => { if (vocal) URL.revokeObjectURL(vocal.url); }, [vocal]);
+
+  async function toggleRec() {
+    setErr(null);
+    if (!rec.recording) {
+      try { await rec.start(); } catch { setErr("Autorise le micro pour enregistrer ton débrief."); }
+      return;
+    }
+    const r = await rec.stop();
+    if (!r || r.seconds < 1) return;
+    if (r.silent) { setErr("🔇 Ton vocal semble sans son : le micro n'a rien capté. Réessaie (ferme et rouvre l'appli si ça continue)."); return; }
+    setVocal({ blob: r.blob, seconds: r.seconds, url: URL.createObjectURL(r.blob) });
+    setDropAudio(false);
+  }
 
   async function save() {
     setErr(null);
-    const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]));
+    setBusy(true);
+    const clean: Record<string, unknown> = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]));
+    try {
+      if (vocal) {
+        const ext = vocal.blob.type.includes("webm") ? "webm" : "m4a";
+        clean.audio_path = await upload("coach-audio", `${s.rider_id}/${newId()}.${ext}`, vocal.blob, vocal.blob.type);
+        clean.audio_seconds = vocal.seconds;
+      } else if (dropAudio) { clean.audio_path = null; clean.audio_seconds = null; }
+    } catch { setBusy(false); setErr("Le vocal n'a pas pu être envoyé. Réessaie."); return; }
+    if ((vocal || dropAudio) && report?.audio_path) await supabase.storage.from("coach-audio").remove([report.audio_path]).catch(() => undefined);
+    setBusy(false);
     const { error } = report
       ? await supabase.from("session_reports").update({ ...clean, updated_at: new Date().toISOString() }).eq("id", report.id)
       : await supabase.from("session_reports").insert({ ...clean, session_id: s.id, rider_id: s.rider_id, author_id: me.id });
     if (error) { setErr("Pas enregistré : " + error.message); return; }
     // Le compte rendu vaut « séance faite »
     if (!s.done) await supabase.from("sessions").update({ done: true }).eq("id", s.id);
+    setVocal(null); setDropAudio(false);
     setOpen(false);
     onSaved();
   }
@@ -50,7 +85,7 @@ export function SessionReportBox({ s, report, authorName, onSaved }: {
 
   if (!open) {
     if (!report) {
-      return <button className="btn btn-sm btn-light" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>📝 Écrire le compte rendu</button>;
+      return <button className="btn btn-sm btn-light" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>{isHead ? "🎙️ Débrief de séance (vocal + points clés)" : "📝 Écrire le compte rendu"}</button>;
     }
     const unread = isHead && !report.read_at && report.author_id !== me.id;
     return (
@@ -59,6 +94,8 @@ export function SessionReportBox({ s, report, authorName, onSaved }: {
           <b className="small">📝 Compte rendu{authorName ? ` de ${authorName}` : ""} · {fmtDate(report.created_at)}</b>
           {unread && <span className="tag tag-rose">Nouveau</span>}
         </div>
+        {report.audio_path && <div onClick={(e) => e.stopPropagation()}><SignedAudio bucket="coach-audio" path={report.audio_path} /></div>}
+        {report.key_points && <div className="small" style={{ whiteSpace: "pre-wrap" }}><b>📌 À reprendre la prochaine fois :</b>{"\n"}{report.key_points}</div>}
         {report.attention_score && <div className="small"><b>Score au test d'attention :</b> {report.attention_score}</div>}
         {report.liked && <div className="small"><b>Ce qu'elle a aimé :</b> {report.liked}</div>}
         {report.implemented && <div className="small"><b>Ce qu'elle a mis en place :</b> {report.implemented}</div>}
@@ -83,6 +120,35 @@ export function SessionReportBox({ s, report, authorName, onSaved }: {
   return (
     <div className="stack-sm" style={{ background: "var(--creme)", borderRadius: 12, padding: 12 }}>
       <b className="small">📝 Compte rendu de la séance {s.number ?? ""}</b>
+      <div className="field">
+        <span className="small bold">🎙️ Débrief vocal (à réécouter avant la prochaine séance)</span>
+        {rec.recording ? (
+          <div className="row" style={{ gap: 8 }}>
+            <span className="bold small">Enregistrement… {rec.seconds} s</span>
+            <span className="vu" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round(rec.level * 300))}%` }} /></span>
+            <button type="button" className="btn btn-sm" onClick={toggleRec}>Arrêter</button>
+          </div>
+        ) : vocal ? (
+          <div className="stack-sm">
+            <AudioPlayer src={vocal.url} />
+            <div className="row wrap">
+              <button type="button" className="btn btn-sm btn-light" onClick={toggleRec}>🎙️ Recommencer</button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setVocal(null)}>Supprimer ce vocal</button>
+            </div>
+          </div>
+        ) : report?.audio_path && !dropAudio ? (
+          <div className="stack-sm">
+            <SignedAudio bucket="coach-audio" path={report.audio_path} />
+            <div className="row wrap">
+              <button type="button" className="btn btn-sm btn-light" onClick={toggleRec}>🎙️ Remplacer le vocal</button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDropAudio(true)}>Supprimer le vocal</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={toggleRec}>🎙️ Enregistrer mon débrief</button>
+        )}
+      </div>
+      {field("key_points", "📌 Les gros points à reprendre à la prochaine séance", 3, "Ex. : retravailler la respiration au paddock, vérifier si elle a utilisé le STOP…")}
       {kind === "concentration" && (
         <>
           <div className="field">
@@ -110,7 +176,7 @@ export function SessionReportBox({ s, report, authorName, onSaved }: {
       {field("notes", kind === "bilan" ? "Ce qui ressort du bilan" : "Remarques (facultatif)", 3)}
       {err && <div className="error">{err}</div>}
       <div className="row">
-        <button className="btn btn-sm" onClick={save}>{report ? "Enregistrer" : isHead ? "Enregistrer" : "Envoyer à Christina"}</button>
+        <button className="btn btn-sm" disabled={busy || rec.recording} onClick={save}>{report ? "Enregistrer" : isHead ? "Enregistrer" : "Envoyer à Christina"}</button>
         <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>Annuler</button>
       </div>
     </div>

@@ -118,5 +118,6 @@ export type SessionReport = {
   id: string; session_id: string; rider_id: string; author_id: string;
   attention_score: string | null; liked: string | null; implemented: string | null;
   stop_answer: string | null; action_plan: string | null; notes: string | null;
+  audio_path: string | null; audio_seconds: number | null; key_points: string | null;
   read_at: string | null; created_at: string; updated_at: string;
 };
