@@ -92,7 +92,7 @@ export default function Essentials() {
         {myFeedback.map((f) => (
           <Link key={f.id} to={`/concours/feedback/${f.id}`} className="card card-link">
             <div className="grow"><div className="h3">{f.title || "Concours"}</div><div className="small muted">{fmtShort(f.date)}</div></div>
-            {f.coach_read_at ? <span className="tag tag-vert">Lu par Christina</span> : <Icon name="chevron" size={18} />}
+            <Icon name="chevron" size={18} />
           </Link>
         ))}
         {feedback.map((r) => <ResourceCard key={r.id} r={r} />)}

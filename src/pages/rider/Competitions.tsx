@@ -83,7 +83,7 @@ export default function Competitions() {
               <div className="h3">{d.title || (d.kind === "cours" ? "Cours" : "Concours")}</div>
               <div className="small muted">{fmtShort(d.date)}{d.kind === "concours" ? ` · ${resultLabel(d.result)}` : " · après un cours"}</div>
             </div>
-            {d.coach_read_at ? <span className="tag tag-vert">Lu par Christina</span> : <Icon name="chevron" size={18} />}
+            <Icon name="chevron" size={18} />
           </Link>
         ))}
       </section>
