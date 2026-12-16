@@ -2,12 +2,12 @@ import type { Feedback, Profile } from "../lib/types";
 import { FEEDBACK_QUESTIONS } from "../lib/text";
 import { fmtDate, relativeDay } from "../lib/dates";
 
-export function FeedbackDetails({ f, p }: { f: Feedback; p: Pick<Profile, "gender"> }) {
+export function FeedbackDetails({ f, p, coachView }: { f: Feedback; p: Pick<Profile, "gender">; coachView?: boolean }) {
   return (
     <div className="stack">
       <div className="row-between wrap">
         <div className="h3">Feedback · {f.title || "Concours"} · {fmtDate(f.date)}</div>
-        {f.coach_read_at && <span className="tag tag-vert">Lu par Christina {relativeDay(f.coach_read_at)}</span>}
+        {coachView && f.coach_read_at && <span className="tag tag-vert">Lu par Christina {relativeDay(f.coach_read_at)}</span>}
       </div>
       {FEEDBACK_QUESTIONS.map((q, i) => f.answers[q.key] ? (
         <div key={q.key} className="stack-sm">

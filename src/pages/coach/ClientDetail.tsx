@@ -11,6 +11,7 @@ import { BookingModal } from "../../components/BookingModal";
 import type { Checkin, Debrief, Feedback, Phase, Profile, Routine, RoutineAudio, Session, WeeklyGoals } from "../../lib/types";
 import { Avatar } from "../../components/Avatar";
 import { Chat } from "../../components/Chat";
+import { PrepSeance } from "../../components/PrepSeance";
 import { DebriefDetails } from "../../components/DebriefDetails";
 import { FeedbackDetails } from "../../components/FeedbackDetails";
 import { Icon } from "../../components/Icon";
@@ -22,7 +23,7 @@ import { ResourceManager } from "../../components/Resources";
 import { useTraining } from "../../lib/training";
 
 const TABS = [
-  ["suivi", "Suivi"], ["debriefs", "Débriefs et feedbacks"], ["objectifs", "Objectifs"], ["messages", "Messages"],
+  ["suivi", "Suivi"], ["prepa", "📋 Prépa séance"], ["debriefs", "Débriefs et feedbacks"], ["objectifs", "Objectifs"], ["messages", "Messages"],
   ["routine", "Routine"], ["indispensables", "Indispensables"], ["seances", "Séances"], ["notes", "Notes privées"], ["gestion", "Gestion"],
 ] as const;
 
@@ -68,6 +69,7 @@ export default function ClientDetail() {
       </div>
 
       {tab === "suivi" && <Suivi p={p} />}
+      {tab === "prepa" && <PrepSeance p={p} />}
       {tab === "debriefs" && <Debriefs p={p} />}
       {tab === "objectifs" && <Objectifs p={p} />}
       {isHead && tab === "messages" && (
@@ -149,7 +151,7 @@ function Debriefs({ p }: { p: Profile }) {
     <div className="stack">
       {fbs.map((f) => (
         <div key={f.id} className="card card-lg stack">
-          <FeedbackDetails f={f} p={p} />
+          <FeedbackDetails f={f} p={p} coachView />
           <div className="row wrap">
             {!f.coach_read_at && <button className="btn btn-sm" onClick={() => markFbRead(f)}>Marquer comme lu</button>}
             <button className="btn btn-sm btn-light" onClick={async () => { if (!f.coach_read_at) await markFbRead(f); nav(`/coach/cliente/${p.id}?onglet=messages`); }}>Lui répondre</button>
@@ -159,7 +161,7 @@ function Debriefs({ p }: { p: Profile }) {
       {list.length === 0 && <div className="empty">Aucun débrief pour l'instant.</div>}
       {list.map((d) => (
         <div key={d.id} className="card card-lg stack">
-          <DebriefDetails d={d} showDate />
+          <DebriefDetails d={d} showDate coachView />
           <div className="row wrap">
             {!d.coach_read_at && <button className="btn btn-sm" onClick={() => markRead(d)}>Marquer comme lu</button>}
             <button className="btn btn-sm btn-light" onClick={async () => { if (!d.coach_read_at) await markRead(d); nav(`/coach/cliente/${p.id}?onglet=messages`); }}>Lui répondre</button>
@@ -363,21 +365,10 @@ function Seances({ p }: { p: Profile }) {
           </>
         );
       })()}
-      {(() => {
-        // Avant la prochaine séance : le dernier débrief (vocal + points clés) à réécouter
-        const next = list.find((x) => !x.done);
-        const last = [...list].reverse().find((x) => x.done && (reports.get(x.id)?.audio_path || reports.get(x.id)?.key_points));
-        const r = last ? reports.get(last.id) : null;
-        if (!last || !r) return null;
-        return (
-          <div className="card card-lg stack-sm" style={{ background: "#FFF6DD", borderColor: "#F2D27A" }}>
-            <b>📌 {next ? `Avant la séance ${next.number ?? ""}` : "Dernier débrief"} : à reprendre de la séance {last.number ?? ""}{last.theme ? ` (${last.theme})` : ""}</b>
-            {r.audio_path && <SignedAudio bucket="coach-audio" path={r.audio_path} />}
-            {r.key_points && <div className="small" style={{ whiteSpace: "pre-wrap" }}>{r.key_points}</div>}
-            <div className="tiny muted">Débrief du {fmtDate(r.updated_at ?? r.created_at)}{authors.get(r.author_id) ? ` par ${authors.get(r.author_id)}` : ""}</div>
-          </div>
-        );
-      })()}
+      <Link to={`/coach/cliente/${p.id}?onglet=prepa`} className="card card-link" style={{ background: "#FFF6DD", borderColor: "#F2D27A" }}>
+        <div className="grow"><b>📋 Prépa de la prochaine séance</b><div className="small muted">Ton débrief de la dernière séance, ses concours, débriefs, feedbacks et check-ins depuis : tout au même endroit.</div></div>
+        <Icon name="chevron" size={18} />
+      </Link>
       <div className="hint">Quand elle réserve depuis l'appli, la séance suivante se marque « Réservée » toute seule (avec la date si la clé Calendly est configurée). Tu peux toujours corriger une date ici.</div>
       {list.length === 0 && p.program === "starter90" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={createStarter}>Créer ses 5 séances Starter 90</button>}
       {msg && <div className="success">{msg}</div>}
