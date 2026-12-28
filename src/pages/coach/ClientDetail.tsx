@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { callFunction, supabase } from "../../lib/supabase";
 import { useMe } from "../../lib/auth";
-import { addDays, daysBetween, fmtDate, fmtDateTime, fmtShort, programProgress, programWeeks, relativeDay, todayISO } from "../../lib/dates";
+import { addDays, addMonths, daysBetween, fmtDate, fmtDateTime, fmtShort, programMonths, programProgress, relativeDay, todayISO } from "../../lib/dates";
 import { BADGES, PROGRAM_LABEL, STARTER_SESSIONS, badgeName, programLabel } from "../../lib/text";
 import { newId, upload } from "../../lib/storage";
 import type { SessionReport } from "../../lib/types";
@@ -481,7 +481,7 @@ function Gestion({ p, onSaved }: { p: Profile; onSaved: () => void }) {
     } catch (e) { setErr((e as Error).message); }
   }
 
-  const end = p.program_start && p.program !== "club" && p.program ? addDays(p.program_start, programWeeks(p, settings) * 7) : null;
+  const end = p.program_start && p.program !== "club" && p.program ? addMonths(p.program_start, programMonths(p, settings)) : null;
 
   return (
     <div className="stack-lg" style={{ maxWidth: 760 }}>
