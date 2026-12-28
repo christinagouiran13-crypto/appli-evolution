@@ -59,6 +59,7 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
   const [error, setError] = useState<string | null>(null);
   const [silentVocal, setSilentVocal] = useState<{ blob: Blob; seconds: number } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [whoOpen, setWhoOpen] = useState<string | null>(null);
   const [reactions, setReactions] = useState<Map<string, Reaction[]>>(new Map());
 
   const loadReactions = useCallback(async (ids: string[]) => {
@@ -316,7 +317,13 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
           const canAct = isCoach || mine;
           const rs = reactions.get(m.id) ?? [];
           const groups = EMOJIS.concat(rs.map((r) => r.emoji).filter((e) => !EMOJIS.includes(e)))
-            .map((e) => ({ e, n: rs.filter((r) => r.emoji === e).length, mine: rs.some((r) => r.emoji === e && r.user_id === me?.id) }))
+            .map((e) => ({
+              e, n: rs.filter((r) => r.emoji === e).length, mine: rs.some((r) => r.emoji === e && r.user_id === me?.id),
+              // Qui a réagi : « Toi » d'abord, puis les prénoms
+              who: rs.filter((r) => r.emoji === e)
+                .sort((a, b) => (a.user_id === me?.id ? -1 : b.user_id === me?.id ? 1 : 0))
+                .map((r) => (r.user_id === me?.id ? "Toi" : dir.get(r.user_id)?.first_name ?? "Ancienne cliente")),
+            }))
             .filter((g) => g.n > 0);
           return (
             <div key={m.id} style={{ display: "contents" }}>
@@ -346,10 +353,18 @@ export function Chat({ thread, readOnly, readOnlyText, header, className }: Prop
                   <div className="reactions">
                     {groups.map((g) => (
                       <button key={g.e} className={`reaction ${g.mine ? "mine" : ""}`} onClick={() => react(m, g.e)}
-                        aria-label={`${g.e} ${g.n}${g.mine ? ", ta réaction : toucher pour la retirer" : ""}`}>
+                        title={`${g.e} ${g.who.join(", ")}`}
+                        aria-label={`${g.e} ${g.who.join(", ")}${g.mine ? ", ta réaction : toucher pour la retirer" : ""}`}>
                         {g.e}{g.n > 1 && <span>{g.n}</span>}
                       </button>
                     ))}
+                    <button type="button" className="reaction reaction-who-btn" aria-expanded={whoOpen === m.id}
+                      onClick={() => setWhoOpen(whoOpen === m.id ? null : m.id)}>Qui ?</button>
+                  </div>
+                )}
+                {groups.length > 0 && (whoOpen === m.id || selected === m.id) && (
+                  <div className="reactions-who">
+                    {groups.map((g) => <div key={g.e}>{g.e} {g.who.join(", ")}</div>)}
                   </div>
                 )}
                 <div className="when">

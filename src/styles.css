@@ -297,6 +297,8 @@ hr.sep { border: none; border-top: 1px solid var(--bord); margin: 4px 0; width: 
 .reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -6px; padding: 0 6px; }
 .reaction { display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 8px; border-radius: 14px; border: 1px solid var(--bord); background: var(--blanc); font-size: 15px; cursor: pointer; }
 .reaction span { font-size: 12px; font-weight: 700; color: var(--texte-doux); }
+.reaction-who-btn { font-size: 12px; font-weight: 600; color: var(--texte-doux); }
+.reactions-who { font-size: 13px; color: var(--texte-doux); background: var(--blanc); border: 1px solid var(--bord); border-radius: 12px; padding: 6px 10px; margin: 4px 6px 0; display: flex; flex-direction: column; gap: 2px; max-width: 280px; }
 .reaction.mine { background: var(--vert-eau); border-color: var(--vert); }
 
 /* Messagerie coach : Équipe Évolution / One-to-one */

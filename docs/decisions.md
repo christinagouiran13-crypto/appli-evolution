@@ -86,3 +86,4 @@ Date : 10 novembre 2026. Ces choix complètent le cahier des charges (version 1)
 - 2026-12-17 : messages automatiques en plusieurs versions (mardi A/B/C, veille et lendemain de concours A/B, 7 jours sans nouvelles A/B), envoyées à tour de rôle à chaque cliente ; le message du lendemain de concours ne part pas si elle a déjà fait son débrief ou son feedback.
 - 2026-12-17 : onglet « Prépa séance » dans la fiche cliente (dernier débrief de séance, concours + débriefs + feedbacks, check-ins, objectifs, victoires/urgences depuis la dernière séance), en lecture seule ; le « Lu par Christina » n'est plus affiché côté cavalière.
 - 2026-12-28 : fin d'accompagnement en vrais mois au calendrier (1er décembre + 3 mois = 1er mars), réglage « Durée des programmes » en mois ; même calcul dans l'appli, les alertes et les messages automatiques.
+- 2026-12-28 : réactions des messages : on voit qui a réagi (survol à la souris, bouton « Qui ? » ou toucher le message).
