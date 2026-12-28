@@ -18,6 +18,7 @@ export default function Settings() {
     setMsg(error ? `Erreur : ${error.message}` : "Réglages enregistrés.");
     refresh();
   }
+  const months = f.program_months ?? { starter90: 3, levelup180: 6 };
   const th = (k: keyof S["thresholds"], v: string) => setF({ ...f, thresholds: { ...f.thresholds, [k]: Number(v) } });
 
   return (
@@ -80,9 +81,10 @@ export default function Settings() {
 
       <section className="card card-lg stack">
         <h2 className="h2">Durée des programmes</h2>
+        <div className="hint">En mois « au calendrier » : une cliente qui démarre le 1er décembre finit le 1er mars pour 3 mois.</div>
         <div className="row wrap">
-          <div className="field grow"><label htmlFor="p1">Starter 90 (semaines)</label><input id="p1" className="input" type="number" min={1} value={f.program_weeks.starter90} onChange={(e) => setF({ ...f, program_weeks: { ...f.program_weeks, starter90: Number(e.target.value) } })} /></div>
-          <div className="field grow"><label htmlFor="p2">Level Up 180 (semaines)</label><input id="p2" className="input" type="number" min={1} value={f.program_weeks.levelup180} onChange={(e) => setF({ ...f, program_weeks: { ...f.program_weeks, levelup180: Number(e.target.value) } })} /></div>
+          <div className="field grow"><label htmlFor="p1">Starter 90 (mois)</label><input id="p1" className="input" type="number" min={1} value={months.starter90} onChange={(e) => setF({ ...f, program_months: { ...months, starter90: Number(e.target.value) } })} /></div>
+          <div className="field grow"><label htmlFor="p2">Level Up 180 (mois)</label><input id="p2" className="input" type="number" min={1} value={months.levelup180} onChange={(e) => setF({ ...f, program_months: { ...months, levelup180: Number(e.target.value) } })} /></div>
         </div>
       </section>
 

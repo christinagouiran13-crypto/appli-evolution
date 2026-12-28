@@ -54,6 +54,7 @@ export type Settings = {
   slots_text: string;
   thresholds: { confidence_drop: number; no_checkin_days: number; program_end_days: number; stress_high: number };
   program_weeks: { starter90: number; levelup180: number };
+  program_months: { starter90: number; levelup180: number } | null;
   rescue_text: string;
   signup_code: string;
   offers: Record<string, { title: string; tagline: string; description: string }>;

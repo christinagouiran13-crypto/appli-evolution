@@ -20,6 +20,15 @@ function parisNow(now = new Date()) {
   };
 }
 
+// Ajoute des mois « au calendrier » (31 janvier + 1 mois = 28 février, comme Postgres)
+function addMonths(iso: string, n: number) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  const ny = Math.floor(total / 12), nm = total % 12;
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+  return `${ny}-${String(nm + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
 function addDays(isoDate: string, n: number) {
   const d = new Date(isoDate + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
@@ -123,8 +132,8 @@ Deno.serve(async (req) => {
     templates: Object.fromEntries((tpls ?? []).map((t) => [t.code, t])),
   };
 
-  const { data: settings } = await db.from("app_settings").select("program_weeks").single();
-  const weeks = (settings?.program_weeks ?? { starter90: 12, levelup180: 26 }) as Record<string, number>;
+  const { data: settings } = await db.from("app_settings").select("program_months").single();
+  const months = (settings?.program_months ?? { starter90: 3, levelup180: 6 }) as Record<string, number>;
 
   const { data: riderRows } = await db.from("profiles")
     .select("id, first_name, gender, program, program_start, created_at, activated_at, notif_prefs, pause_until, pause_days, is_junior")
@@ -140,12 +149,12 @@ Deno.serve(async (req) => {
     }
     return names.get(key)!;
   };
-  // Level Up Junior : 3 mois (12 semaines), comme Junior 90
-  const programWeeks = (r: Rider) =>
-    r.program === "levelup180" && r.is_junior ? 12 : (weeks[r.program ?? ""] ?? (r.program === "starter90" ? 12 : 26));
+  // Durée en vrais mois (1er décembre + 3 mois = 1er mars) ; Level Up Junior : 3 mois
+  const programMonths = (r: Rider) =>
+    r.program === "levelup180" && r.is_junior ? 3 : (months[r.program ?? ""] ?? (r.program === "starter90" ? 3 : 6));
+  const programEnd = (r: Rider) => addDays(addMonths(r.program_start!, programMonths(r)), r.pause_days ?? 0);
   const ended = (r: Rider) =>
-    (r.program === "starter90" || r.program === "levelup180") && !!r.program_start &&
-    today > addDays(r.program_start, programWeeks(r) * 7 + (r.pause_days ?? 0));
+    (r.program === "starter90" || r.program === "levelup180") && !!r.program_start && today > programEnd(r);
   // En pause (vacances…) : aucun message automatique
   const paused = (r: Rider) => !!r.pause_until && r.pause_until >= today;
   const riders = ((riderRows ?? []) as Rider[]).filter((r) => !ended(r) && !paused(r));
@@ -248,7 +257,7 @@ Deno.serve(async (req) => {
   if (hour >= 10) {
     for (const r of riders) {
       if (r.program !== "starter90" || !r.program_start) continue;
-      const end = addDays(r.program_start, (weeks.starter90 ?? 12) * 7 + (r.pause_days ?? 0));
+      const end = programEnd(r);
       if (today >= addDays(end, -7) && today <= end) {
         await deliver(ctx, r, "end_starter", "end_starter", r.program_start, "session", "/seances");
       }
